@@ -1,0 +1,2420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>邮件工作台 Mail Workbench — Variant D 单版原型 (DSH Plugin Prototype)</title>
+  <style>
+    /* =========================================================================
+       DSH Theme Tokens (--dsw-alias-* & --dsw-specific-*) — Light & Dark
+       NOTE: 原型自定义 token 仅为模拟宿主外观；实现时需核实真实 token 名。
+       ========================================================================= */
+    :root {
+      --dsw-alias-bg-base: #f7f7f8;
+      --dsw-alias-bg-layer-1: #ffffff;
+      --dsw-alias-bg-layer-2: #f1f2f5;
+      --dsw-alias-bg-overlay: #ffffff;
+      --dsw-alias-border-l1: rgba(17, 24, 39, 0.08);
+      --dsw-alias-border-l2: rgba(17, 24, 39, 0.16);
+      --dsw-alias-brand-primary: #4d6bfe;
+      --dsw-alias-label-primary: #14171f;
+      --dsw-alias-label-secondary: #5a6270;
+      --dsw-alias-label-tertiary: #8c94a4;
+      --dsw-alias-state-error-primary: #dc2626;
+      --dsw-alias-state-warn-primary: #d97706;
+      --dsw-alias-state-success-primary: #16a34a;
+      --dsw-alias-state-idle-primary: #6b7280;
+      --dsw-specific-sidebar-fill: #f3f4f7;
+      --dsw-alias-interactive-bg-hover: rgba(17, 24, 39, 0.05);
+      --dsw-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --dsw-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+      --dsw-shadow-lg: 0 18px 48px rgba(15, 23, 42, 0.18);
+      color-scheme: light;
+    }
+
+    [data-theme="dark"] {
+      --dsw-alias-bg-base: #13151a;
+      --dsw-alias-bg-layer-1: #1a1d24;
+      --dsw-alias-bg-layer-2: #222630;
+      --dsw-alias-bg-overlay: #20242d;
+      --dsw-alias-border-l1: rgba(255, 255, 255, 0.08);
+      --dsw-alias-border-l2: rgba(255, 255, 255, 0.16);
+      --dsw-alias-brand-primary: #6b87ff;
+      --dsw-alias-label-primary: #eef0f5;
+      --dsw-alias-label-secondary: #a1a9b8;
+      --dsw-alias-label-tertiary: #707887;
+      --dsw-alias-state-error-primary: #f87171;
+      --dsw-alias-state-warn-primary: #fbbf24;
+      --dsw-alias-state-success-primary: #4ade80;
+      --dsw-alias-state-idle-primary: #9ca3af;
+      --dsw-specific-sidebar-fill: #16181f;
+      --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.06);
+      --dsw-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --dsw-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --dsw-shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.55);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      background: var(--dsw-alias-bg-base);
+      color: var(--dsw-alias-label-primary);
+      overflow: hidden;
+    }
+
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    /* =========================================================================
+       DSH AppFrame Shell (Left Sidebar + Main Slot)
+       ========================================================================= */
+    .dsh-frame {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .dsh-sidebar {
+      width: 248px;
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      background: var(--dsw-specific-sidebar-fill);
+      border-right: 1px solid var(--dsw-alias-border-l1);
+      transition: width 180ms ease;
+      user-select: none;
+    }
+    .dsh-sidebar.collapsed { width: 58px; }
+
+    .dsh-sb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 50px;
+      padding: 0 12px;
+      gap: 8px;
+    }
+    .dsh-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-weight: 650;
+      font-size: 14px;
+    }
+    .dsh-brand-logo {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--dsw-alias-brand-primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 12px;
+      flex: none;
+    }
+    .dsh-sidebar.collapsed .dsh-brand-name,
+    .dsh-sidebar.collapsed .dsh-wide-only { display: none; }
+
+    .dsh-icon-btn {
+      width: 30px;
+      height: 30px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--dsw-alias-label-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+    .dsh-icon-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+
+    .dsh-sb-new {
+      margin: 2px 10px 10px;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--dsw-alias-border-l1);
+      border-radius: 10px;
+      background: var(--dsw-alias-bg-layer-1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+      box-shadow: var(--dsw-shadow-sm);
+    }
+    .dsh-sidebar.collapsed .dsh-sb-new { justify-content: center; padding: 0; }
+    .dsh-sb-new:hover { border-color: var(--dsw-alias-border-l2); }
+
+    .dsh-panellist {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 0 8px 10px;
+      border-bottom: 1px solid var(--dsw-alias-border-l1);
+    }
+    .dsh-panel-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      height: 34px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--dsw-alias-label-secondary);
+      text-align: left;
+      width: 100%;
+      position: relative;
+    }
+    .dsh-sidebar.collapsed .dsh-panel-row { justify-content: center; padding: 0; }
+    .dsh-panel-row:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+    .dsh-panel-row.active {
+      background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
+      color: var(--dsw-alias-brand-primary);
+      font-weight: 600;
+    }
+    .dsh-panel-badge {
+      margin-left: auto;
+      font-size: 11px;
+      line-height: 16px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--dsw-alias-brand-primary);
+      color: #fff;
+      font-weight: 600;
+    }
+    .dsh-sidebar.collapsed .dsh-panel-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      padding: 0;
+      width: 7px;
+      height: 7px;
+      font-size: 0;
+    }
+
+    .dsh-sb-sessions {
+      flex: 1;
+      overflow: auto;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .dsh-sb-section-title {
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--dsw-alias-label-tertiary);
+    }
+    .dsh-session-item {
+      padding: 7px 10px;
+      border-radius: 8px;
+      color: var(--dsw-alias-label-secondary);
+      font-size: 12.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      width: 100%;
+    }
+    .dsh-session-item:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+
+    .dsh-sb-footer {
+      padding: 8px;
+      border-top: 1px solid var(--dsw-alias-border-l1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .dsh-main {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--dsw-alias-bg-base);
+      position: relative;
+      padding-bottom: 56px; /* space for prototype bar */
+    }
+
+    /* =========================================================================
+       Shared Mail Workbench Primitives
+       ========================================================================= */
+    .mw-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-l2);
+      background: var(--dsw-alias-bg-layer-1);
+      color: var(--dsw-alias-label-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .mw-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); }
+    .mw-btn.primary {
+      background: var(--dsw-alias-brand-primary);
+      border-color: var(--dsw-alias-brand-primary);
+      color: #fff;
+    }
+    .mw-btn.primary:hover:not(:disabled) { filter: brightness(1.07); background: var(--dsw-alias-brand-primary); }
+    .mw-btn.soft {
+      border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, var(--dsw-alias-border-l1));
+      background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, var(--dsw-alias-bg-base));
+      color: var(--dsw-alias-brand-primary);
+    }
+    .mw-btn.sm { height: 27px; padding: 0 9px; font-size: 12px; border-radius: 7px; }
+    .mw-btn:disabled { opacity: 0.5; cursor: default; }
+
+    .mw-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      line-height: 18px;
+      font-weight: 500;
+      background: var(--dsw-alias-bg-layer-2);
+      color: var(--dsw-alias-label-secondary);
+      white-space: nowrap;
+    }
+    .mw-tag.urgent {
+      background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent);
+      color: var(--dsw-alias-state-error-primary);
+    }
+    .mw-tag.reply {
+      background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 15%, transparent);
+      color: var(--dsw-alias-state-warn-primary);
+    }
+    .mw-tag.reply.overdue {
+      background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 15%, transparent);
+      color: var(--dsw-alias-state-error-primary);
+    }
+    .mw-tag.todo {
+      background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+      color: var(--dsw-alias-brand-primary);
+    }
+    .mw-tag.done {
+      background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent);
+      color: var(--dsw-alias-state-success-primary);
+    }
+    .mw-tag.pending {
+      background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
+      color: var(--dsw-alias-state-error-primary);
+      border: 1px dashed color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, transparent);
+    }
+
+    .mw-search {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-l1);
+      background: var(--dsw-alias-bg-layer-1);
+    }
+    .mw-search input {
+      border: 0;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      font-size: 12.5px;
+    }
+
+    .mw-card {
+      background: var(--dsw-alias-bg-layer-1);
+      border: 1px solid var(--dsw-alias-border-l1);
+      border-radius: 12px;
+    }
+
+    .mw-todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-l1);
+      background: var(--dsw-alias-bg-base);
+    }
+    .mw-todo-item input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--dsw-alias-brand-primary);
+      cursor: pointer;
+    }
+    .mw-todo-item.checked .mw-todo-text {
+      text-decoration: line-through;
+      color: var(--dsw-alias-label-tertiary);
+    }
+
+    /* Segmented tabs (shared: 视图切换 / 预览模式 / 发送模式) */
+    .seg-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 9px;
+      background: var(--dsw-alias-bg-layer-2);
+    }
+    .seg-tab {
+      border: 0;
+      border-radius: 7px;
+      padding: 5px 10px;
+      background: transparent;
+      color: var(--dsw-alias-label-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .seg-tab.active {
+      background: var(--dsw-alias-bg-layer-1);
+      color: var(--dsw-alias-label-primary);
+      box-shadow: var(--dsw-shadow-sm);
+    }
+
+    /* =========================================================================
+       Variant D — single layout
+       Topbar (账号切换器 + 搜索 + 同步) | List | Reader/Compose | AI Drawer
+       ========================================================================= */
+    .mwd-root {
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      container-type: inline-size;
+      container-name: mwd;
+    }
+    .mwd-topbar {
+      height: 52px;
+      flex: none;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--dsw-alias-bg-layer-1);
+      border-bottom: 1px solid var(--dsw-alias-border-l1);
+      position: relative;
+    }
+    .mwd-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+    }
+
+    /* Account switcher dropdown */
+    .acc-switcher { position: relative; }
+    .acc-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 500;
+      width: 300px;
+      background: var(--dsw-alias-bg-overlay);
+      border: 1px solid var(--dsw-alias-border-l2);
+      border-radius: 12px;
+      box-shadow: var(--dsw-shadow-lg);
+      padding: 6px;
+    }
+    .acc-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      padding: 8px 9px;
+      text-align: left;
+    }
+    .acc-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+    .acc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .acc-sub {
+      margin-left: 17px;
+      padding: 0 9px 8px;
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .acc-folder {
+      border: 1px solid var(--dsw-alias-border-l1);
+      background: var(--dsw-alias-bg-base);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 11px;
+      color: var(--dsw-alias-label-secondary);
+    }
+    .acc-folder.active { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+
+    /* List column */
+    .mwd-list {
+      width: 340px;
+      flex: none;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--dsw-alias-border-l1);
+      background: var(--dsw-alias-bg-base);
+    }
+    .mwd-list-head {
+      flex: none;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--dsw-alias-border-l1);
+    }
+    .mwd-brief {
+      flex: none;
+      padding: 8px 14px;
+      font-size: 12px;
+      color: var(--dsw-alias-label-secondary);
+      border-bottom: 1px solid var(--dsw-alias-border-l1);
+      background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, var(--dsw-alias-bg-layer-1));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mwd-brief button {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: 11px;
+      padding: 0;
+    }
+    .mwd-brief .brief-link { color: var(--dsw-alias-brand-primary); font-weight: 600; cursor: pointer; }
+    .mwd-list-scroll { flex: 1; min-height: 0; overflow: auto; }
+    .va-mail-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--dsw-alias-border-l1);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: var(--dsw-alias-bg-layer-1);
+    }
+    .va-mail-item:hover { background: var(--dsw-alias-bg-layer-2); }
+    .va-mail-item.active {
+      background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1));
+      box-shadow: inset 3px 0 0 var(--dsw-alias-brand-primary);
+    }
+    .va-mail-item.unread .va-mail-subject { font-weight: 700; }
+    .va-mail-subject { font-size: 13px; line-height: 1.35; }
+    .va-mail-summary {
+      font-size: 11.5px;
+      color: var(--dsw-alias-label-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Reader / Compose pane */
+    .mwd-pane {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--dsw-alias-bg-layer-1);
+    }
+    .mwd-pane-back { display: none; }
+    .mwd-reader-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .mwd-reader-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid var(--dsw-alias-border-l1);
+      padding-bottom: 14px;
+    }
+    .mwd-reader-body {
+      white-space: pre-wrap;
+      line-height: 1.75;
+      font-size: 13.5px;
+      /* 实现时：正文应放入 sandbox iframe + sanitize，原型直接转义文本渲染 */
+    }
+
+    /* AI Action Strip (常驻单行，可展开) */
+    .ai-strip {
+      border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, var(--dsw-alias-border-l1));
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-1));
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ai-strip-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ai-strip-summary {
+      flex: 1;
+      min-width: 180px;
+      font-size: 12.5px;
+      color: var(--dsw-alias-label-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ai-strip-detail {
+      font-size: 12.5px;
+      color: var(--dsw-alias-label-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-top: 1px dashed var(--dsw-alias-border-l1);
+      padding-top: 8px;
+    }
+    .ai-strip-detail .hint {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
+      font-size: 12px;
+    }
+    .ai-strip-meta {
+      font-size: 11px;
+      color: var(--dsw-alias-label-tertiary);
+    }
+
+    /* AI Drawer — 宽屏 push 为第三栏，窄屏浮层 */
+    .mwd-drawer {
+      width: 320px;
+      flex: none;
+      min-height: 0;
+      overflow: auto;
+      border-left: 1px solid var(--dsw-alias-border-l1);
+      background: var(--dsw-alias-bg-base);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .drawer-backdrop { display: none; }
+    /* 浮层抽屉（所有宽度可用）；宽屏下也可改 📌 固定为 flex 第三栏 */
+    .drawer-backdrop.open {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 600;
+      background: rgba(15, 23, 42, 0.35);
+    }
+    .mwd-drawer.overlay {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 601;
+      width: 330px;
+      box-shadow: var(--dsw-shadow-lg);
+      background: var(--dsw-alias-bg-layer-1);
+    }
+
+    /* Compose mode — 接管阅读区 */
+    .mwd-compose {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .compose-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .quote-card {
+      border: 1px solid var(--dsw-alias-border-l1);
+      border-radius: 10px;
+      background: var(--dsw-alias-bg-base);
+      padding: 9px 12px;
+      font-size: 12px;
+      color: var(--dsw-alias-label-secondary);
+    }
+    .compose-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 14px;
+      min-height: 0;
+    }
+    .compose-actions {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-top: 1px solid var(--dsw-alias-border-l1);
+      background: var(--dsw-alias-bg-layer-1);
+      flex-wrap: wrap;
+    }
+
+    .mw-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .mw-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--dsw-alias-label-secondary);
+    }
+    .mw-input, .mw-select, .mw-textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--dsw-alias-border-l2);
+      border-radius: 8px;
+      background: var(--dsw-alias-bg-base);
+      color: var(--dsw-alias-label-primary);
+      outline: none;
+    }
+    .mw-input:focus, .mw-select:focus, .mw-textarea:focus {
+      border-color: var(--dsw-alias-brand-primary);
+    }
+    .mw-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      border: 1px solid var(--dsw-alias-border-l2);
+      border-radius: 8px;
+      background: var(--dsw-alias-bg-base);
+      min-height: 36px;
+    }
+    .mw-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, var(--dsw-alias-bg-layer-1));
+      color: var(--dsw-alias-brand-primary);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .mw-chip button {
+      border: 0;
+      background: transparent;
+      padding: 0 2px;
+      color: inherit;
+      font-weight: 700;
+    }
+    /* AI 建议收件人：虚线框，默认未加入 */
+    .mw-chip.ai-suggest {
+      background: transparent;
+      border: 1px dashed color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+      color: var(--dsw-alias-label-secondary);
+    }
+    .mw-chip.external {
+      border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent);
+    }
+    .mw-chips input {
+      border: 0;
+      background: transparent;
+      outline: none;
+      flex: 1;
+      min-width: 110px;
+      font-size: 12.5px;
+    }
+
+    .mw-preview-stage {
+      border: 1px solid var(--dsw-alias-border-l1);
+      border-radius: 10px;
+      background: var(--dsw-alias-bg-layer-2);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: auto;
+      max-height: 520px;
+    }
+    .mw-preview-frame {
+      margin: 0 auto;
+      width: 100%;
+      background: #ffffff;
+      color: #18181b;
+      border-radius: 10px;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+      transition: width 180ms ease;
+    }
+    .mw-preview-frame.mobile { width: 360px; }
+    .mw-preview-frame.email-dark { background: #1e222a; color: #eceff4; border-color: rgba(255,255,255,0.12); }
+
+    /* Modals — 仅保留账户向导（撰写已接管阅读区） */
+    .mw-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .mw-modal {
+      width: min(680px, 95vw);
+      max-height: 90vh;
+      background: var(--dsw-alias-bg-overlay);
+      border: 1px solid var(--dsw-alias-border-l2);
+      border-radius: 14px;
+      box-shadow: var(--dsw-shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .mw-modal-head {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--dsw-alias-border-l1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .mw-modal-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 16px 18px;
+    }
+    .wizard-steps {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+    .wizard-step {
+      flex: 1;
+      text-align: center;
+      font-size: 11.5px;
+      padding: 5px 4px;
+      border-radius: 7px;
+      background: var(--dsw-alias-bg-layer-2);
+      color: var(--dsw-alias-label-tertiary);
+      font-weight: 600;
+    }
+    .wizard-step.active {
+      background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+      color: var(--dsw-alias-brand-primary);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--dsw-alias-border-l1);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+    }
+    .check-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      margin-left: auto;
+    }
+    .check-badge.ok { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent); color: var(--dsw-alias-state-success-primary); }
+    .check-badge.warn { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 15%, transparent); color: var(--dsw-alias-state-warn-primary); }
+    .check-badge.sim { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary); }
+
+    /* Toast */
+    .mw-toast {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      z-index: 1200;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--dsw-alias-label-primary);
+      color: var(--dsw-alias-bg-base);
+      box-shadow: var(--dsw-shadow-md);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Prototype Floating Bottom Bar — 仅主题与说明，无变体切换 */
+    .proto-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      z-index: 1100;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: #111827;
+      color: #f9fafb;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .proto-bar button {
+      border: 0;
+      background: rgba(255, 255, 255, 0.1);
+      color: #f9fafb;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+    .proto-bar button:hover { background: rgba(255, 255, 255, 0.22); }
+    .proto-label { padding: 0 8px; font-weight: 600; color: #e5e7eb; }
+    .proto-sep { width: 1px; height: 16px; background: rgba(255,255,255,0.18); margin: 0 2px; }
+
+    /* =========================================================================
+       Container-query 响应式（按 main slot 容器宽度，非视口）
+       ========================================================================= */
+    /* 预览并排阈值：撰写区可用宽 ≥900px（容器 1240px = 列表340 + 900）才并排；
+       不足时编辑/预览用 tab 切换。固定抽屉占用 320px 时该阈值顺延至 1560px（见下方覆盖）。 */
+    @container mwd (max-width: 1239px) {
+      .compose-grid { grid-template-columns: 1fr; }
+      .compose-grid.tab-edit .preview-col,
+      .compose-grid.tab-preview .editor-col { display: none; }
+    }
+    @container mwd (min-width: 1240px) {
+      .compose-tabs { display: none; }
+    }
+    /* 固定抽屉开启且容器 <1560px（1240+320）：撰写预览强制 tab，不挤压双栏 */
+    @container mwd (max-width: 1559px) {
+      .mwd-body.drawer-pinned .compose-grid { grid-template-columns: 1fr; }
+      .mwd-body.drawer-pinned .compose-tabs { display: flex; }
+      .mwd-body.drawer-pinned .compose-grid.tab-edit .preview-col,
+      .mwd-body.drawer-pinned .compose-grid.tab-preview .editor-col { display: none; }
+    }
+    /* 容器 <1360px：📌 固定退化为浮层（不丢 AI 入口） */
+    @container mwd (max-width: 1359px) {
+      .mwd-drawer.pinned {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 601;
+        width: 330px;
+        box-shadow: var(--dsw-shadow-lg);
+        background: var(--dsw-alias-bg-layer-1);
+      }
+    }
+    @container mwd (max-width: 959px) {
+      .mwd-list { width: 280px; }
+      .mwd-reader-body { font-size: 13px; }
+      .ai-strip-summary { white-space: normal; -webkit-line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; }
+    }
+    @container mwd (max-width: 719px) {
+      /* 单栏堆叠：列表 → 阅读（带返回），AI 抽屉仍为浮层入口可达 */
+      .mwd-list { width: 100%; border-right: 0; }
+      .mwd-list.hidden-mobile { display: none; }
+      .mwd-pane { position: absolute; inset: 0; z-index: 400; }
+      .mwd-pane.hidden-mobile { display: none; }
+      .mwd-pane-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+        padding: 8px 14px;
+        border: 0;
+        border-bottom: 1px solid var(--dsw-alias-border-l1);
+        background: var(--dsw-alias-bg-layer-1);
+        color: var(--dsw-alias-brand-primary);
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+    // =========================================================================
+    // PROTOTYPE IN-MEMORY STATE (Throwaway — Variant D 单版)
+    // 所有"发送/同步/AI 分析/连接测试"均为明确标注的演示，无真实网络与 AI 调用。
+    // =========================================================================
+    const state = {
+      theme: 'light',
+      sidebarCollapsed: false,
+      view: 'inbox',           // inbox | reply | todos
+      filterUnread: false,
+      filterUrgent: false,
+      filterMenuOpen: false,
+      accountMenuOpen: false,
+      activeAccount: 'all',
+      activeFolder: 'inbox',
+      search: '',
+      selectedMailId: 'm1',
+      mobilePaneOpen: false,
+      stripExpanded: true,
+      drawerOpen: false,
+      drawerPinned: false,
+      mode: 'read',            // read | compose
+      composeTab: 'edit',      // edit | preview
+      previewMode: 'desktop',  // desktop | mobile | dark | text
+      previewRecipientIdx: 0,
+      sendMode: 'group',       // group | individual
+      tone: null,              // 读取 mail.draft.tone 为默认
+      template: null,
+      showBcc: false,
+      addGroupOpen: false,
+      footerEnabled: false,
+      dirty: false,            // 用户已手动编辑
+      confirmRegen: false,     // dirty 后点重新生成 → 显示确认条
+      accountModalOpen: false,
+      sendConfirmOpen: false,
+      syncing: false,
+      privacy: {
+        enabled: true, subject: true, body: true,
+        keywords: ['工资单', '调薪', '年终奖', '奖金'], disabledKeywords: [],
+        newKeyword: '', selection: {}, reviewOpen: false, singleAction: null,
+        selectionReset: false,
+      },
+      chipInputs: { to: '', cc: '', bcc: '' },  // 暂存未回车的收件人输入，防重渲染丢失
+      toast: null,
+      accounts: [
+        { id: 'acc-ews', label: '公司邮箱 (Exchange)', address: 'alex.chen@acme-corp.internal', protocol: 'EWS', host: 'mail.acme-corp.internal', unread: 3, color: '#4d6bfe', status: 'ok', lastSync: '10:24', folders: ['收件箱', '已发送', '归档'] },
+        { id: 'acc-pop', label: '项目组邮箱 (POP3/SMTP)', address: 'pm@studio-ops.cn', protocol: 'POP3+SMTP', host: 'pop.studio-ops.cn', unread: 1, color: '#d97706', status: 'ok', lastSync: '10:20', folders: [] },
+      ],
+      contactGroups: [
+        { name: '核心审批组', emails: ['finance-lead@acme-corp.internal', 'cto@acme-corp.internal', 'pmo@acme-corp.internal'] },
+        { name: '客户联调组', emails: ['li.wei@client-partner.com', 'sre@client-partner.com', 'qa@studio-ops.cn', 'alex.chen@acme-corp.internal'] },
+      ],
+      mails: [
+        {
+          id: 'm1',
+          accountId: 'acc-ews',
+          fromName: '林致远 (CFO)',
+          fromEmail: 'cfo@acme-corp.internal',
+          to: ['alex.chen@acme-corp.internal'],
+          cc: ['finance-lead@acme-corp.internal', 'pmo@acme-corp.internal'],
+          subject: '【紧急】Q4 云算力与 AI 接口预算补充确认（需今日 18:00 前反馈）',
+          time: '10:24',
+          unread: true,
+          replied: false,
+          priority: 'urgent',
+          category: '审批/财务',
+          analysis: { status: 'done', model: 'DeepSeek V4.1 (模拟)', analyzedAt: '10:25' },
+          aiSummary: 'CFO 要求在今天 18:00 前确认 Q4 AI 推理预算中是否包含灾备费用，并补充近 30 天调用峰值与包年折扣测算，需抄送财务与 PMO。',
+          aiReplyHint: '建议分两点正面答复：①明确是否含灾备镜像费；②附峰值数据与包年折扣测算，保持抄送财务与 PMO。',
+          pendingReply: {
+            askedBy: '林致远',
+            deadline: '今天 18:00 前',
+            deadlineISO: '2026-11-16T18:00:00+08:00',
+            questions: [
+              { id: 'q1', text: '新增 GPU 弹性额度是否包含灾备区域镜像费用？' },
+              { id: 'q2', text: '近 30 天实际调用峰值报表 + 阶梯包年折扣可节省比例？' },
+            ],
+          },
+          body: `Hi Alex，\n\n刚过完 Q4 预算终审会，财务团队对你们部门提交的「AI 推理节点与邮箱自动化网关」预算还有两点需要确认：\n\n1. 下季度预计新增的 GPU 弹性额度（约 18.5 万）是否包含灾备区域镜像费用？\n2. 能否提供近 30 天的实际调用峰值报表，以及若采用阶梯包年折扣可节省的比例？\n\n因为明天上午要提交董事会材料，请务必在今天 18:00 前回复确认结果并抄送财务组，谢谢！\n\nBest,\n林致远`,
+          todos: [
+            { id: 't1', text: '导出现有近 30 天 AI 推理调用峰值报表', due: '今天 15:30', owner: '我', origin: 'ai', done: false },
+            { id: 't2', text: '核算阶梯包年折扣与灾备镜像拆分明细', due: '今天 17:00', owner: '我', origin: 'ai', done: false },
+          ],
+          draft: {
+            to: ['cfo@acme-corp.internal'],
+            cc: ['finance-lead@acme-corp.internal', 'pmo@acme-corp.internal'],
+            bcc: [],
+            aiSuggested: [],
+            subject: 'Re: 【紧急】Q4 云算力与 AI 接口预算补充确认',
+            greeting: '林总，您好：',
+            opening: '感谢财务团队的快速审核！针对预算终审会提出的两个问题，现补充确认如下：',
+            bullets: [
+              '【关于灾备镜像费用】⟦需确认：是否包含灾备镜像及金额⟧',
+              '【关于峰值与包年折扣】⟦需确认：峰值数据与折扣测算⟧',
+            ],
+            closing: '详细数据确认后我会同步抄送财务及 PMO 同事，如董事会材料还需补充口径说明，请随时告知！',
+            signature: 'Alex Chen · 平台工程负责人',
+          }
+        },
+        {
+          id: 'm2',
+          accountId: 'acc-pop',
+          fromName: '李伟 · 客户技术负责人',
+          fromEmail: 'li.wei@client-partner.com',
+          to: ['pm@studio-ops.cn'],
+          cc: ['sre@client-partner.com'],
+          subject: '生产环境 Webhook 签名校验偶发 401 及重试策略确认',
+          time: '09:41',
+          unread: true,
+          replied: false,
+          priority: 'high',
+          category: '客户联调',
+          analysis: { status: 'done', model: 'DeepSeek V4.1 (模拟)', analyzedAt: '09:45' },
+          aiSummary: '客户反馈 v2.4 Webhook 出现 0.8% 的 401 签名校验失败，疑似含 Emoji 时的 JSON 序列化与 raw body 差异导致，需在周四全量前定位。',
+          aiReplyHint: '需先查 TraceID tr_98a71c 日志，向客户确认签名以原始 UTF-8 raw body 字节流为准，并约定周四前联调验证。',
+          pendingReply: {
+            askedBy: '李伟',
+            deadline: '明天 12:00 前',
+            deadlineISO: '2026-11-17T12:00:00+08:00',
+            questions: [
+              { id: 'q1', text: '签名原文按 raw body 字节流还是解析后重序列化计算？' },
+              { id: 'q2', text: '周四全量切流前能否排查 TraceID tr_98a71c 请求头快照？' },
+            ],
+          },
+          body: `你好，\n\n我们昨晚切换到 v2.4 Webhook 回调后，日志里看到大约 0.8% 的请求返回 401 Invalid Signature。\n初步排查发现当邮件正文含多字节 Emoji 时，你们的 JSON 序列化似乎和我们这边的 UTF-8 规范化不太一致。\n\n请问：\n1) 签名原文是按 raw body 字节流还是按解析后重序列化计算的？\n2) 这周四全量切流前，能否帮忙看下 TraceID: tr_98a71c 的请求头快照？\n\n谢谢！`,
+          todos: [
+            { id: 't3', text: '检索 TraceID tr_98a71c 的 Webhook 请求头与验签日志', due: '今天 19:00', owner: '我', origin: 'ai', done: false },
+            { id: 't4', text: '与客户 SRE 确认周四切流前回归窗口', due: '周三 18:00', owner: '我', origin: 'ai', done: false },
+          ],
+          draft: {
+            to: ['li.wei@client-partner.com'],
+            cc: ['sre@client-partner.com'],
+            bcc: [],
+            // AI 建议的收件人：虚线展示，默认不加入
+            aiSuggested: ['qa@studio-ops.cn'],
+            subject: 'Re: 生产环境 Webhook 签名校验偶发 401 及重试策略确认',
+            greeting: '李工，您好：',
+            opening: '收到反馈，我们已第一时间开始排查 TraceID `tr_98a71c`，初步说明如下：',
+            bullets: [
+              '【签名计算口径】HMAC-SHA256 严格基于 HTTP 原始 raw body 字节流计算；若网关/框架提前做过 JSON parse 再 stringify（尤其转义 Unicode Emoji），会导致签名不一致。',
+              '【后续排查安排】⟦需确认：报文比对完成时间与验签示例交付方式⟧',
+            ],
+            closing: '如有最新日志样本也欢迎随时补充给我们。',
+            signature: 'Project Ops Team · Studio Ops',
+          }
+        },
+        {
+          id: 'm3',
+          accountId: 'acc-ews',
+          fromName: '周敏 (HRBP)',
+          fromEmail: 'hrbp@acme-corp.internal',
+          to: ['all-leads@acme-corp.internal'],
+          cc: [],
+          subject: '11 月差旅报销截止 & 新人导师配对表填报提醒',
+          time: '昨天 17:15',
+          unread: false,
+          replied: false,
+          priority: 'normal',
+          category: '行政通知',
+          analysis: { status: 'done', model: 'DeepSeek V4.1 (模拟)', analyzedAt: '昨天 17:20' },
+          aiSummary: '行政周期提醒：11/25 前提交差旅报销，本周五前更新新人导师配对表；邮件明确无需回复。',
+          aiReplyHint: '邮件声明无需回复，已自动转为两条带截止日期的待办事项。',
+          pendingReply: null,
+          body: `各位团队负责人好：\n\n1. 本月差旅及团建发票请在 11 月 25 日 18:00 前在 OA 提交。\n2. 12 月新入职 4 位研发同学，请各组在本周五前更新导师配对表。\n\n无需回复本邮件，如有疑问直接钉钉/飞书联系即可。`,
+          todos: [
+            { id: 't5', text: '完成团队 11 月差旅与团建报销审批', due: '11-25 18:00', owner: '我', origin: 'ai', done: false },
+            { id: 't6', text: '填写 12 月新入职研发同学的导师配对表', due: '本周五', owner: '我', origin: 'ai', done: true },
+          ],
+          draft: {
+            to: ['hrbp@acme-corp.internal'],
+            cc: [],
+            bcc: [],
+            aiSuggested: [],
+            subject: 'Re: 11 月差旅报销截止 & 新人导师配对表填报提醒',
+            greeting: '周敏，你好：',
+            opening: '收到提醒，我们组已完成新人导师配对填写，差旅报销也会在 25 日前全部提交。',
+            bullets: ['感谢同步，辛苦！'],
+            closing: '祝工作顺利！',
+            signature: 'Alex Chen',
+          }
+        },
+        {
+          id: 'm4',
+          accountId: 'acc-ews',
+          fromName: '法务部 · 陈律师',
+          fromEmail: 'legal@acme-corp.internal',
+          to: ['alex.chen@acme-corp.internal'],
+          cc: ['procurement@acme-corp.internal'],
+          subject: '关于第三方邮件网关 SDK 开源协议及数据处理附件（DPA）审阅意见',
+          time: '昨天 14:08',
+          unread: true,
+          replied: false,
+          priority: 'high',
+          category: '法务合规',
+          analysis: { status: 'done', model: 'DeepSeek V4.1 (模拟)', analyzedAt: '昨天 14:15' },
+          aiSummary: '法务原则通过开源组件，但需技术侧书面确认两项合规点：本地邮件缓存加密方案、LLM 接口零数据留存策略，并抄送采购推进盖章。',
+          aiReplyHint: '可确认本地采用 DSH Credentials + 分域加密存储，并说明仅调用已签署零留存协议的企业 API，支持群发同步采购。',
+          pendingReply: {
+            askedBy: '陈律师',
+            deadline: '本周三前',
+            deadlineISO: '2026-11-18T18:00:00+08:00',
+            questions: [
+              { id: 'q1', text: '本地缓存邮件正文是否全部落盘加密（AES-256 / OS Keychain 托管）？' },
+              { id: 'q2', text: '调用大模型分析邮件是否开启零数据留存协议？' },
+            ],
+          },
+          body: `Alex：\n\n法务已审阅完毕第三方组件清单与 DPA 草案。原则上同意引入 MIT/Apache-2.0 组件，但有两项技术事实需要你和供应商同时确认：\n1. 本地缓存的邮件正文是否全部落盘加密（AES-256 或 OS Keychain 托管密钥）？\n2. 调用大模型分析邮件时，是否开启了数据不用于模型训练的零留存协议？\n\n请确认后回复我，并可一并群发抄送采购组推进盖章。`,
+          todos: [
+            { id: 't7', text: '向法务与采购书面确认本地加密与 LLM 零留存口径', due: '本周三', owner: '我', origin: 'ai', done: false },
+          ],
+          draft: {
+            to: ['legal@acme-corp.internal'],
+            cc: ['procurement@acme-corp.internal'],
+            bcc: [],
+            aiSuggested: [],
+            subject: 'Re: 关于第三方邮件网关 SDK 开源协议及数据处理附件（DPA）审阅意见',
+            greeting: '陈律师，您好：',
+            opening: '感谢法务团队的细致审阅！针对您关注的两项数据安全与合规技术细节，确认如下：',
+            bullets: [
+              '【本地缓存与凭据保护】⟦需确认：凭据托管与缓存加密方案口径⟧',
+              '【大模型零留存协议】⟦需确认：企业 API 零留存协议适用端点⟧',
+            ],
+            closing: '以上已抄送采购团队，烦请推进后续盖章流程，如有需要补充的架构说明图我可随时提供。',
+            signature: 'Alex Chen · 平台工程负责人',
+          }
+        },
+        {
+          id: 'm5',
+          accountId: 'acc-ews',
+          fromName: 'GitHub Actions Bot',
+          fromEmail: 'notifications@github.com',
+          to: ['alex.chen@acme-corp.internal'],
+          cc: [],
+          subject: '[EquentR/dsh_plugins] Release v0.2.2 workflow succeeded',
+          time: '前天 22:03',
+          unread: false,
+          replied: true,
+          priority: 'low',
+          category: '系统通知',
+          analysis: { status: 'done', model: 'DeepSeek V4.1 (模拟)', analyzedAt: '前天 22:05' },
+          aiSummary: 'CI 构建成功通知，无需人工处理。',
+          aiReplyHint: '自动通知邮件，无需回复。',
+          pendingReply: null,
+          body: `Run #482 completed in 1m 42s.\nAll checks passed (validate.mjs, lint, bundle manifest).`,
+          todos: [],
+          draft: null
+        }
+      ]
+    };
+
+    // 可见的隐私场景数据：尚未分析；内容完全虚构，仅在内存中。
+    const demoDraft = (mail) => ({
+      to: [mail.fromEmail], cc: [], bcc: [], aiSuggested: [],
+      subject: `Re: ${mail.subject}`, greeting: '您好：', opening: '', bullets: ['⟦需确认：回复内容⟧'],
+      closing: '', signature: 'Alex Chen',
+    });
+    [
+      { id: 's1', fromName: '薪酬中心', fromEmail: 'payroll@acme-corp.internal', subject: '11 月工资单通知', time: '今天 09:10', body: '请在内部系统查收您的工资单。', bodyAvailable: true },
+      { id: 's2', fromName: '人力资源部', fromEmail: 'hr@acme-corp.internal', subject: '年度事项通知', time: '今天 09:05', body: '请查看今年的年终奖安排，详情以内部系统为准。', bodyAvailable: true },
+      { id: 's3', fromName: '行政服务', fromEmail: 'office@acme-corp.internal', subject: '内部消息提醒', time: '今天 09:00', body: '正文未获取（演示）', bodyAvailable: false },
+    ].forEach(item => {
+      const mail = { ...item, accountId: 'acc-ews', to: ['alex.chen@acme-corp.internal'], cc: [], unread: true,
+        replied: false, priority: 'normal', category: '隐私演示', analysis: { status: 'none', model: '未分析', analyzedAt: '—' },
+        aiSummary: '未分析（演示）', aiReplyHint: '尚无 AI 建议', pendingReply: null, todos: [] };
+      mail.draft = demoDraft(mail); // 本地空白草稿，不代表 AI 已生成
+      state.mails.push(mail);
+    });
+
+    // ---- helpers -------------------------------------------------------------
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    // Toast：直接操作 DOM，不整体 render()，避免打断输入中的草稿/wizard 字段
+    function showToast(msg) {
+      clearTimeout(showToast._timer);
+      const toast = document.getElementById('mw-toast');
+      if (toast) {
+        toast.textContent = msg;
+        toast.style.display = 'flex';
+      }
+      showToast._timer = setTimeout(() => {
+        const t = document.getElementById('mw-toast');
+        if (t) t.style.display = 'none';
+      }, 2800);
+    }
+
+    // 保护默认失败关闭：未启用规则、没有检查范围或正文不可用都不自动选入。
+    function privacyResult(mail) {
+      const p = state.privacy;
+      if (!p.enabled) return { risk: true, label: '未检查：关键词保护已停用' };
+      if (!p.subject && !p.body) return { risk: true, label: '未检查：未选择匹配范围' };
+      const enabledKeywords = p.keywords.filter(k => !p.disabledKeywords.includes(k));
+      if (!enabledKeywords.length) return { risk: true, label: '未检查：没有启用的关键词' };
+      if (mail.bodyAvailable === false || mail.bodyCheckFailed === true || typeof mail.body !== 'string') {
+        return { risk: true, label: '未检查：正文未获取或检查失败' };
+      }
+      const hits = enabledKeywords.filter(k => {
+        const term = k.toLocaleLowerCase();
+        return (p.subject && mail.subject.toLocaleLowerCase().includes(term)) ||
+          (p.body && mail.body.toLocaleLowerCase().includes(term));
+      });
+      if (hits.length) return { risk: true, label: `命中：${hits.join('、')}` };
+      return { risk: false, label: `未命中（${[p.subject && '主题', p.body && '正文'].filter(Boolean).join('＋')}）` };
+    }
+    function resetPrivacySelection() {
+      const p = state.privacy;
+      p.selection = Object.fromEntries(state.mails.map(m => [m.id, !privacyResult(m).risk]));
+    }
+    function privacyChanged() {
+      // 配置变更仅保留仍安全且先前已选中的项；绝不因规则放宽自动选中。
+      const p = state.privacy;
+      p.selection = Object.fromEntries(state.mails.map(m => [m.id, !!p.selection[m.id] && !privacyResult(m).risk]));
+      p.selectionReset = true;
+      render();
+    }
+    function selectedMail() {
+      return state.mails.find(m => m.id === state.selectedMailId) || state.mails[0];
+    }
+
+    function filteredMails() {
+      const q = state.search.trim().toLowerCase();
+      return state.mails.filter(m => {
+        if (state.activeAccount !== 'all' && m.accountId !== state.activeAccount) return false;
+        if (state.view === 'reply' && (!m.pendingReply || m.replied)) return false;
+        if (state.filterUnread && !m.unread) return false;
+        if (state.filterUrgent && m.priority !== 'urgent' && m.priority !== 'high') return false;
+        if (q) {
+          const hay = `${m.subject} ${m.fromName} ${m.fromEmail} ${m.aiSummary} ${m.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function allTodos() {
+      // 待办视图遵守与邮件列表一致的账号/搜索/未读/重要筛选
+      const base = state.view === 'todos' ? filteredMails() : state.mails;
+      return base.flatMap(m => m.todos.map(t => ({ ...t, mailId: m.id, mailSubject: m.subject, fromName: m.fromName })));
+    }
+
+    function isOverdue(m) {
+      if (!m.pendingReply || m.replied) return false;
+      try { return new Date(m.pendingReply.deadlineISO).getTime() < Date.now(); }
+      catch { return false; }
+    }
+
+    function isDueToday(m) {
+      // 本地日期判断：截止时间在 [今日 00:00, 明日 00:00) 且未回复且未逾期
+      if (!m.pendingReply || m.replied || isOverdue(m)) return false;
+      try {
+        const dl = new Date(m.pendingReply.deadlineISO).getTime();
+        const now = new Date();
+        const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const dayEnd = dayStart + 86400000;
+        return dl >= dayStart && dl < dayEnd;
+      } catch { return false; }
+    }
+
+    function stats() {
+      const unread = state.mails.filter(m => m.unread).length;
+      const pendingReplies = state.mails.filter(m => m.pendingReply && !m.replied).length;
+      const overdue = state.mails.filter(isOverdue).length;
+      const dueToday = state.mails.filter(isDueToday).length;
+      const openTodos = allTodos().filter(t => !t.done).length;
+      return { unread, pendingReplies, overdue, dueToday, openTodos };
+    }
+
+    // 所有可编辑文本字段（subject/greeting/opening/bullets/closing/signature）
+    function draftTextFields(mail) {
+      const d = mail?.draft;
+      if (!d) return [];
+      return [d.subject, d.greeting, d.opening, ...(d.bullets || []), d.closing, d.signature];
+    }
+
+    function hasPlaceholders(mail) {
+      return draftTextFields(mail).some(f => /⟦[^⟧]*⟧/.test(f));
+    }
+
+    function placeholderCount(mail) {
+      return draftTextFields(mail).reduce((n, f) => n + (String(f).match(/⟦[^⟧]*⟧/g) || []).length, 0);
+    }
+
+    function externalCount(mail) {
+      const internal = new Set(['acme-corp.internal', 'studio-ops.cn']);
+      const dom = a => String(a).split('@')[1] || '';
+      const all = [...(mail?.draft?.to || []), ...(mail?.draft?.cc || []), ...(mail?.draft?.bcc || [])];
+      return all.filter(a => !internal.has(dom(a))).length;
+    }
+
+    function recipientCount(mail) {
+      const d = mail?.draft;
+      if (!d) return 0;
+      return d.to.length + d.cc.length + d.bcc.length;
+    }
+
+    // 组合标记：优先级色条 + 待回复截止 + 待办计数（不再单 tag 覆盖）
+    function mailTags(m) {
+      const parts = [];
+      if (m.replied) parts.push(`<span class="mw-tag done">已回复</span>`);
+      if (m.priority === 'urgent') parts.push(`<span class="mw-tag urgent">紧急</span>`);
+      else if (m.priority === 'high') parts.push(`<span class="mw-tag" style="color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent)">高优</span>`);
+      if (m.pendingReply && !m.replied) {
+        const dl = isOverdue(m) ? '已逾期' : (m.pendingReply.deadline || '');
+        parts.push(`<span class="mw-tag reply ${isOverdue(m) ? 'overdue' : ''}">待回复${dl ? ' · ' + esc(dl) : ''}</span>`);
+      }
+      const open = m.todos.filter(t => !t.done).length;
+      if (open) parts.push(`<span class="mw-tag todo">待办 ${open}</span>`);
+      if (!parts.length) parts.push(`<span class="mw-tag">${esc(m.category)}</span>`);
+      return parts.join('');
+    }
+
+    function stripTags(m) {
+      const parts = [];
+      if (m.pendingReply && !m.replied) {
+        parts.push(`<span class="mw-tag reply ${isOverdue(m) ? 'overdue' : ''}">⏰ ${isOverdue(m) ? '已逾期' : '待回复'} · ${esc(m.pendingReply.deadline || '')}</span>`);
+      }
+      const open = m.todos.filter(t => !t.done).length;
+      if (m.todos.length) parts.push(`<span class="mw-tag todo">☑ 待办 ${m.todos.length - open}/${m.todos.length}</span>`);
+      if (m.pendingReply) parts.push(`<span class="mw-tag">❓ ${m.pendingReply.questions.length} 个待答问题</span>`);
+      return parts.join('');
+    }
+
+    // ---- preview builder -----------------------------------------------------
+    function stripPlaceholdersForPreview(text) {
+      // 预览中高亮占位符
+      return esc(text).replace(/⟦([^⟧]*)⟧/g, '<span style="background:#fde68a;color:#92400e;padding:0 4px;border-radius:4px;font-weight:600;">⟦$1⟧</span>');
+    }
+
+    function buildPreviewEmailHtml(mail, draft, previewDark = false, recipientOverride = null) {
+      if (!draft) return '<div style="padding:24px;color:#888">该邮件为系统通知，暂无回复草稿。</div>';
+      const tpl = state.template || 'card';
+      const isReport = tpl === 'report';
+      const bgAccent = previewDark ? '#252b3b' : '#f4f6ff';
+      const borderAccent = previewDark ? '#3b4a75' : '#dbe3ff';
+      const textMain = previewDark ? '#eef0f5' : '#18181b';
+      const textSub = previewDark ? '#a1a9b8' : '#52525b';
+      const allRcpt = [...draft.to, ...draft.cc, ...draft.bcc];
+      // 预览即收件人所见：不展示 BCC
+      const shownTo = state.sendMode === 'individual'
+        ? (recipientOverride || allRcpt[0] || '收件人')
+        : `收件人：${draft.to.map(esc).join(', ')}${draft.cc.length ? ' ｜ 抄送：' + draft.cc.map(esc).join(', ') : ''}`;
+      const recipientText = state.sendMode === 'individual'
+        ? `（逐个单发）当前预览收件人：${esc(shownTo)}`
+        : shownTo;
+
+      const bulletHtml = draft.bullets.map((b, idx) => {
+        const inner = stripPlaceholdersForPreview(b);
+        if (tpl === 'card') {
+          return `<div style="margin:8px 0;padding:10px 12px;border-radius:8px;background:${bgAccent};border-left:3px solid #4d6bfe;font-size:13px;line-height:1.6;color:${textMain};">${inner}</div>`;
+        }
+        if (isReport) {
+          return `<li style="margin:6px 0;font-size:13px;line-height:1.65;color:${textMain};"><strong>要点 ${idx + 1}：</strong>${inner}</li>`;
+        }
+        return `<p style="margin:6px 0;font-size:13px;line-height:1.65;color:${textMain};">• ${inner}</p>`;
+      }).join('');
+
+      const footer = state.footerEnabled ? `<span> · Sent via DSH Mail Workbench</span>` : '';
+
+      return `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif;">
+          ${tpl === 'card' ? `<div style="height:4px;background:linear-gradient(90deg,#4d6bfe,#7c3aed);"></div>` : ''}
+          <div style="padding:14px 18px;border-bottom:1px solid ${previewDark ? 'rgba(255,255,255,0.08)' : '#eee'};font-size:11.5px;color:${textSub};">
+            <div style="font-weight:600;color:${textMain};font-size:14px;margin-bottom:4px;">${esc(draft.subject)}</div>
+            <div>${recipientText}</div>
+          </div>
+          <div style="padding:18px;font-size:13.5px;line-height:1.65;color:${textMain};">
+            <p style="margin:0 0 10px;font-weight:600;">${esc(draft.greeting)}</p>
+            <p style="margin:0 0 12px;">${stripPlaceholdersForPreview(draft.opening)}</p>
+            ${isReport ? `<ul style="margin:0 0 12px;padding-left:18px;">${bulletHtml}</ul>` : bulletHtml}
+            <p style="margin:12px 0 16px;">${stripPlaceholdersForPreview(draft.closing)}</p>
+            <div style="margin-top:14px;padding-top:12px;border-top:1px dashed ${previewDark ? 'rgba(255,255,255,0.14)' : '#e4e4e7'};font-size:12.5px;color:${textSub};">
+              <strong style="color:${textMain};">${esc(draft.signature)}</strong>${footer}
+            </div>
+            <blockquote style="margin:16px 0 0;padding:10px 12px;border-left:3px solid ${borderAccent};background:${previewDark ? 'rgba(255,255,255,0.03)' : '#fafafa'};font-size:11.5px;color:${textSub};border-radius:0 8px 8px 0;">
+              —— 原始邮件（${esc(mail.fromName)} &lt;${esc(mail.fromEmail)}&gt; · ${esc(mail.time)}）——<br/>
+              ${esc(mail.body.slice(0, 120))}…
+            </blockquote>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---- sections ------------------------------------------------------------
+    function renderTopbar() {
+      const st = stats();
+      const activeLabel = state.activeAccount === 'all'
+        ? '全部账号'
+        : (state.accounts.find(a => a.id === state.activeAccount)?.label || '全部账号');
+      const dots = state.accounts.map(a =>
+        `<span class="acc-dot" style="background:${a.status === 'ok' ? a.color : 'var(--dsw-alias-state-error-primary)'}"></span>`).join('');
+      return `
+        <header class="mwd-topbar">
+          <strong style="font-size:15px;flex:none;">邮件工作台</strong>
+          <div class="acc-switcher">
+            <button class="mw-btn" onclick="toggleAccountMenu(event)" aria-haspopup="true" aria-expanded="${state.accountMenuOpen}">
+              <span style="display:inline-flex;gap:3px;">${dots}</span>
+              ${esc(activeLabel)} ▾
+            </button>
+            ${state.accountMenuOpen ? renderAccountMenu() : ''}
+          </div>
+          <div class="mw-search" style="flex:1;max-width:340px;">
+            <span>🔍</span>
+            <input id="mw-search-input" placeholder="搜索发件人、主题、AI 摘要…" value="${esc(state.search)}" oninput="onSearch(this.value)" />
+          </div>
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+            <button class="mw-btn" onclick="openAccountWizard()">⚙️ 账号</button>
+            <button class="mw-btn primary sync-btn" onclick="syncMails()">🔄 拉取邮件（演示）</button>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderAccountMenu() {
+      const st = stats();
+      return `
+        <div class="acc-menu" role="menu">
+          <button class="acc-item" onclick="setAccountFilter('all')">
+            <span style="width:8px;"></span>
+            <span style="flex:1;font-weight:600;">全部账号</span>
+            <span style="font-size:11px;color:var(--dsw-alias-label-tertiary);">${state.mails.length} 封</span>
+          </button>
+          ${state.accounts.map(a => `
+            <button class="acc-item" onclick="setAccountFilter('${a.id}')">
+              <span class="acc-dot" style="background:${a.color}"></span>
+              <span style="flex:1;min-width:0;">
+                <span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.label)}</span>
+                <span style="display:block;font-size:11px;color:var(--dsw-alias-label-tertiary);">${esc(a.protocol)} · 上次同步 ${esc(a.lastSync)} · 未读 ${a.unread}</span>
+              </span>
+              ${a.status === 'ok'
+                ? `<span class="mw-tag done">正常</span>`
+                : `<span class="mw-tag urgent">${esc(a.status)}</span>`}
+            </button>
+            ${a.folders.length ? `
+              <div class="acc-sub">
+                ${a.folders.map(f => `<button class="acc-folder ${state.activeAccount === a.id && state.activeFolder === f ? 'active' : ''}" onclick="setFolder('${a.id}','${esc(f)}')">${esc(f)}</button>`).join('')}
+              </div>` : `
+              <div class="acc-sub"><span style="font-size:11px;color:var(--dsw-alias-label-tertiary);">POP3 无服务器文件夹</span></div>`}
+          `).join('')}
+          <div style="border-top:1px solid var(--dsw-alias-border-l1);margin-top:4px;padding-top:6px;">
+            <button class="acc-item" onclick="openAccountWizard()"><span style="font-size:14px;">＋</span><span>管理账号…</span></button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderList() {
+      const st = stats();
+      const mails = filteredMails();
+      const tabs = [
+        ['inbox', `收件箱 ${state.mails.length}`],
+        ['reply', `待回复 ${st.pendingReplies}`],
+        ['todos', `待办 ${st.openTodos}`],
+      ];
+      const brief = state.view === 'reply' ? `
+        <div class="mwd-brief">
+          <span>今天 <strong>${st.dueToday + st.overdue}</strong> 封待回复${st.overdue ? `（<strong style="color:var(--dsw-alias-state-error-primary)">${st.overdue} 封已逾期</strong>）` : ''} · ${st.openTodos} 条待办</span>
+        </div>` : '';
+      const listContent = state.view === 'todos'
+        ? allTodos().map(t => `
+            <div class="mw-todo-item ${t.done ? 'checked' : ''}" style="margin:8px 10px;cursor:pointer;" onclick="selectMail('${t.mailId}')">
+              <input type="checkbox" ${t.done ? 'checked' : ''} onclick="event.stopPropagation();toggleTodo('${t.mailId}','${t.id}')" />
+              <div style="min-width:0;flex:1;">
+                <div class="mw-todo-text" style="font-weight:600;font-size:12.5px;">${esc(t.text)}</div>
+                <div style="font-size:11px;color:var(--dsw-alias-label-tertiary);margin-top:2px;">
+                  来源：${esc(t.fromName)} · 截止 ${esc(t.due)} · ${t.origin === 'ai' ? '🧠 AI 提取' : '✎ 手动'}
+                </div>
+              </div>
+            </div>
+          `).join('') || '<div style="padding:24px;text-align:center;color:var(--dsw-alias-label-tertiary);">当前筛选下没有待办事项 <button class="brief-link" onclick="clearFilters()">清除筛选</button></div>'
+        : mails.length ? mails.map(m => `
+            <div class="va-mail-item ${m.id === state.selectedMailId ? 'active' : ''} ${m.unread ? 'unread' : ''}" role="option" aria-selected="${m.id === state.selectedMailId}" onclick="selectMail('${m.id}')">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(m.fromName)}</span>
+                <span style="font-size:11px;color:var(--dsw-alias-label-tertiary);flex:none;">${esc(m.time)}</span>
+              </div>
+              <div class="va-mail-subject">${esc(m.subject)}</div>
+              <div class="va-mail-summary">${esc(m.aiSummary)}</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">${mailTags(m)}</div>
+            </div>
+          `).join('') : '<div style="padding:24px;text-align:center;color:var(--dsw-alias-label-tertiary);">当前筛选下暂无邮件 <button class="brief-link" onclick="clearFilters()">清除筛选</button></div>';
+
+      return `
+        <section class="mwd-list ${state.mobilePaneOpen ? 'hidden-mobile' : ''}" aria-label="邮件列表">
+          <div class="mwd-list-head">
+            <div class="seg-tabs" role="tablist">
+              ${tabs.map(([k, lbl]) => `<button class="seg-tab ${state.view === k ? 'active' : ''}" role="tab" onclick="setView('${k}')">${lbl}</button>`).join('')}
+            </div>
+            <div style="position:relative;margin-left:auto;">
+              <button class="mw-btn sm" onclick="toggleFilterMenu(event)">筛选 ▾</button>
+              ${state.filterMenuOpen ? `
+                <div class="acc-menu" style="right:0;left:auto;width:180px;">
+                  <button class="acc-item" onclick="toggleFilter('unread')"><span style="flex:1;">仅未读</span>${state.filterUnread ? '✓' : ''}</button>
+                  <button class="acc-item" onclick="toggleFilter('urgent')"><span style="flex:1;">仅重要/紧急</span>${state.filterUrgent ? '✓' : ''}</button>
+                  <button class="acc-item" onclick="clearFilters()"><span style="flex:1;">清除全部筛选</span></button>
+                </div>` : ''}
+            </div>
+          </div>
+          ${brief}
+          <div class="mwd-list-scroll" role="listbox">${listContent}</div>
+        </section>
+      `;
+    }
+
+    function renderReader(mail) {
+      return `
+        <button class="mwd-pane-back" onclick="closeMobilePane()">← 返回列表</button>
+        <div class="mwd-reader-scroll">
+          <div class="mwd-reader-head">
+            <div style="min-width:0;">
+              <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;">${mailTags(mail)} <span class="mw-tag">${esc(mail.category)}</span></div>
+              <h2 style="margin:0;font-size:17px;line-height:1.35;">${esc(mail.subject)}</h2>
+              <div style="margin-top:6px;font-size:12px;color:var(--dsw-alias-label-secondary);">
+                发件人：<strong>${esc(mail.fromName)}</strong> &lt;${esc(mail.fromEmail)}&gt;
+                ${mail.cc.length ? ` ｜ 抄送：${mail.cc.map(esc).join(', ')}` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex:none;">
+              ${mail.draft ? `<button class="mw-btn primary" onclick="enterCompose()">✨ 生成回复</button>` : ''}
+              <button class="mw-btn" onclick="toggleDrawer()">🧠 AI 面板</button>
+            </div>
+          </div>
+
+          <div class="ai-strip">
+            <div class="ai-strip-row">
+              <span style="font-size:13px;flex:none;">🧠</span>
+              <span class="ai-strip-summary" title="${esc(mail.aiSummary)}">${esc(mail.aiSummary)}</span>
+              ${stripTags(mail)}
+              <button class="mw-btn sm" onclick="toggleStrip()">${state.stripExpanded ? '收起 ▴' : '展开 ▾'}</button>
+            </div>
+            ${state.stripExpanded ? `
+              <div class="ai-strip-detail">
+                <div class="hint"><strong>回复建议：</strong>${esc(mail.aiReplyHint)}</div>
+                ${mail.pendingReply ? `
+                  <div style="font-size:12px;">
+                    <strong>待答问题（${mail.pendingReply.questions.length}）：</strong>
+                    <ul style="margin:4px 0 0;padding-left:18px;">
+                      ${mail.pendingReply.questions.map(q => `<li>${esc(q.text)}</li>`).join('')}
+                    </ul>
+                  </div>` : ''}
+                ${mail.todos.length ? `
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    ${mail.todos.map(t => todoRowHtml(mail.id, t)).join('')}
+                  </div>` : ''}
+                <div class="ai-strip-meta">${mail.analysis.status === 'none' ? '尚未分析' : `模拟分析展示 · ${esc(mail.analysis.model)} · ${esc(mail.analysis.analyzedAt)}`}（原型无模型调用） <button class="brief-link" onclick="reanalyze('${mail.id}')" style="font-size:11px;">重分析</button></div>
+              </div>` : ''}
+          </div>
+
+          <div class="mwd-reader-body">${esc(mail.body)}</div>
+        </div>
+      `;
+    }
+
+    function renderCompose(mail) {
+      const d = mail.draft;
+      if (!d) return '';
+      const ph = placeholderCount(mail);
+      const ext = externalCount(mail);
+      const total = recipientCount(mail);
+      const noRcpt = total === 0;
+      const tone = state.tone || '专业得体';
+      const tpl = state.template || 'card';
+      const allRcpt = [...d.to, ...d.cc, ...d.bcc];
+      const previewRcpt = allRcpt[Math.min(state.previewRecipientIdx, allRcpt.length - 1)] || d.to[0];
+
+      const chipRow = (kind, label, extra) => `
+        <div class="mw-field">
+          <label>${label}${extra || ''}</label>
+          <div class="mw-chips">
+            ${d[kind].map((e, i) => {
+              const isExt = !['acme-corp.internal', 'studio-ops.cn'].includes(String(e).split('@')[1]);
+              return `<span class="mw-chip ${isExt ? 'external' : ''}">${esc(e)}${isExt ? ' <span style="font-size:10px;">外部</span>' : ''} <button aria-label="移除 ${esc(e)}" onclick="removeRecipient('${mail.id}','${kind}',${i})">×</button></span>`;
+            }).join('')}
+            ${kind === 'cc' && d.aiSuggested?.length ? d.aiSuggested.map(e => `
+              <span class="mw-chip ai-suggest" title="AI 建议，点击加入">✨ ${esc(e)} <button aria-label="加入 ${esc(e)}" onclick="acceptAiRecipient('${mail.id}','${esc(e)}')">＋</button></span>
+            `).join('') : ''}
+            <input placeholder="输入邮箱回车添加…" value="${esc(state.chipInputs[kind] || '')}"
+              oninput="state.chipInputs['${kind}']=this.value"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addRecipient('${mail.id}','${kind}',this)}" />
+          </div>
+        </div>
+      `;
+
+      const editorPanel = `
+        <div style="min-width:0;">
+          <div class="mw-field">
+            <label>发件账户</label>
+            <select class="mw-select" onchange="setFromAccount('${mail.id}',this.value)">
+              ${state.accounts.map(a => `<option value="${a.id}" ${(d.fromAccount || mail.accountId) === a.id ? 'selected' : ''}>${esc(a.label)} &lt;${esc(a.address)}&gt;</option>`).join('')}
+            </select>
+          </div>
+          ${chipRow('to', '收件人 (To)')}
+          ${chipRow('cc', '抄送 (CC)')}
+          <div style="display:flex;align-items:center;gap:6px;margin:-4px 0 10px;">
+            <button class="mw-btn sm" style="height:22px;font-size:11px;" onclick="toggleAddGroup(event)">＋联系人组</button>
+            ${d.aiSuggested?.length ? `<span style="font-size:11px;color:var(--dsw-alias-label-tertiary);">✨ ${d.aiSuggested.length} 个 AI 建议收件人待确认（见上方虚线）</span>` : ''}
+          </div>
+          ${state.addGroupOpen ? `
+            <div style="display:flex;gap:6px;margin:-4px 0 10px;flex-wrap:wrap;">
+              ${state.contactGroups.map((g, gi) => `<button class="mw-btn sm" onclick="addGroup('${mail.id}',${gi})">＋ ${esc(g.name)} (${g.emails.length})</button>`).join('')}
+            </div>` : ''}
+          ${state.showBcc ? chipRow('bcc', '密送 (BCC)') : `
+            <button class="mw-btn sm" style="margin:-2px 0 10px;" onclick="state.showBcc=true;render()">显示密送 (BCC)</button>`}
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div class="mw-field">
+              <label>发送模式</label>
+              <select class="mw-select" onchange="setSendMode(this.value)">
+                <option value="group" ${state.sendMode === 'group' ? 'selected' : ''}>回复全部（一封信）</option>
+                <option value="individual" ${state.sendMode === 'individual' ? 'selected' : ''}>逐个单发（互不可见）</option>
+              </select>
+            </div>
+            <div class="mw-field">
+              <label>语气风格</label>
+              <select class="mw-select" onchange="setTone(this.value)">
+                ${['专业得体','简洁高效','温和致谢','坚定推进'].map(tn => `<option ${tone === tn ? 'selected' : ''}>${tn}</option>`).join('')}
+              </select>
+            </div>
+            <div class="mw-field">
+              <label>HTML 排版</label>
+              <select class="mw-select" onchange="state.template=this.value;render()">
+                <option value="card" ${tpl === 'card' ? 'selected' : ''}>商务高亮卡片</option>
+                <option value="report" ${tpl === 'report' ? 'selected' : ''}>结构化要点</option>
+                <option value="clean" ${tpl === 'clean' ? 'selected' : ''}>极简纯正文</option>
+              </select>
+            </div>
+          </div>
+          ${state.sendMode === 'individual' ? `
+            <div style="font-size:11.5px;color:var(--dsw-alias-state-warn-primary);margin:-4px 0 10px;">
+              逐个单发：每位收件人收到独立邮件，彼此不可见；CC/BCC 将改为独立收件人。
+            </div>` : ''}
+
+          <div class="mw-field"><label>主题</label><input class="mw-input" value="${esc(d.subject)}" oninput="draftEdit('${mail.id}','subject',this.value)" /></div>
+          <div class="mw-field"><label>称呼</label><input class="mw-input" value="${esc(d.greeting)}" oninput="draftEdit('${mail.id}','greeting',this.value)" /></div>
+          <div class="mw-field"><label>开场白</label><input class="mw-input" value="${esc(d.opening)}" oninput="draftEdit('${mail.id}','opening',this.value)" /></div>
+          <div class="mw-field">
+            <label>核心回复要点（每行一条）${ph ? `<span class="mw-tag pending" style="margin-left:6px;">⚠ ${ph} 处待确认</span>` : ''}</label>
+            <textarea class="mw-textarea" rows="5" oninput="draftBulletsEdit('${mail.id}',this.value)">${esc(d.bullets.join('\n'))}</textarea>
+          </div>
+          <div class="mw-field"><label>结尾</label><input class="mw-input" value="${esc(d.closing)}" oninput="draftEdit('${mail.id}','closing',this.value)" /></div>
+          <div class="mw-field"><label>签名</label><input class="mw-input" value="${esc(d.signature)}" oninput="draftEdit('${mail.id}','signature',this.value)" /></div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);">
+            <input type="checkbox" ${state.footerEnabled ? 'checked' : ''} onchange="state.footerEnabled=this.checked;render()" /> 附加 "Sent via DSH Mail Workbench" 页脚（默认关闭）
+          </label>
+        </div>
+      `;
+
+      const previewPanel = `
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:12.5px;">发送前预览 <span style="font-weight:400;font-size:11px;color:var(--dsw-alias-label-tertiary);">（近似预览）</span></strong>
+            <div class="seg-tabs">
+              ${[['desktop','桌面'],['mobile','手机'],['dark','深色'],['text','纯文本']].map(([m, lbl]) =>
+                `<button class="seg-tab ${state.previewMode === m ? 'active' : ''}" onclick="setPreviewMode('${m}')">${lbl}</button>`).join('')}
+            </div>
+          </div>
+          ${state.sendMode === 'individual' ? `
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
+              预览给：
+              <select class="mw-select" style="width:auto;padding:3px 8px;" onchange="state.previewRecipientIdx=this.selectedIndex;render()">
+                ${allRcpt.map((r, i) => `<option value="${i}" ${i === state.previewRecipientIdx ? 'selected' : ''}>${esc(r)} (${i + 1}/${allRcpt.length})</option>`).join('')}
+              </select>
+            </div>` : ''}
+          <div class="mw-preview-stage" id="preview-stage">
+            ${state.previewMode === 'text' ? `
+              <pre style="margin:0;white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:12px;">主题: ${esc(d.subject)}\n${esc(d.greeting)}\n\n${esc(d.opening)}\n\n${d.bullets.map(b => '- ' + esc(b)).join('\n')}\n\n${esc(d.closing)}\n-- \n${esc(d.signature)}\n\n（纯文本版本：自动生成 · 与 HTML 版同步，以 multipart/alternative 发送）</pre>
+            ` : `
+              <div class="mw-preview-frame ${state.previewMode === 'mobile' ? 'mobile' : ''} ${state.previewMode === 'dark' ? 'email-dark' : ''}">
+                ${buildPreviewEmailHtml(mail, d, state.previewMode === 'dark', previewRcpt)}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      return `
+        <button class="mwd-pane-back" onclick="exitCompose()">← 返回原邮件</button>
+        <div class="mwd-compose">
+          <div class="compose-scroll">
+            <div class="quote-card">
+              <strong>回复：</strong>${esc(mail.subject)}<br/>
+              <span style="font-size:11.5px;">来自 ${esc(mail.fromName)} &lt;${esc(mail.fromEmail)}&gt; · ${esc(mail.time)}${mail.pendingReply ? ` · 需回应 ${mail.pendingReply.questions.length} 个问题，截止 ${esc(mail.pendingReply.deadline)}` : ''}</span>
+            </div>
+
+            ${ph ? `
+              <div id="ph-warn" style="padding:8px 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);font-size:12px;color:var(--dsw-alias-state-error-primary);">
+                ⚠ 草稿含 ${ph} 处 ⟦需确认⟧ 占位符 —— AI 未在原文中找到的事实数据。请补全后才能发送。
+              </div>` : ''}
+            ${state.dirty ? `
+              <div style="padding:8px 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 40%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,transparent);font-size:12px;color:var(--dsw-alias-state-warn-primary);display:flex;align-items:center;gap:8px;">
+                <span style="flex:1;">你已手动修改草稿。重新生成将覆盖这些修改。</span>
+                ${state.confirmRegen
+                  ? `<button class="mw-btn sm primary" onclick="regenerateDraft('${mail.id}',true)">确认覆盖，按「${esc(tone)}」重新生成</button>
+                     <button class="mw-btn sm" onclick="state.confirmRegen=false;render()">取消</button>`
+                  : `<span style="font-size:11px;opacity:.8;">点击"AI 重新生成"将先提示确认</span>`}
+              </div>` : ''}
+
+            <div class="seg-tabs compose-tabs" style="align-self:flex-start;">
+              <button class="seg-tab ${state.composeTab === 'edit' ? 'active' : ''}" onclick="state.composeTab='edit';render()">编辑</button>
+              <button class="seg-tab ${state.composeTab === 'preview' ? 'active' : ''}" onclick="state.composeTab='preview';render()">预览</button>
+            </div>
+            <div class="compose-grid ${state.composeTab === 'preview' ? 'tab-preview' : 'tab-edit'}">
+              <div class="editor-col">${editorPanel}</div>
+              <div class="preview-col">${previewPanel}</div>
+            </div>
+          </div>
+          <div class="compose-actions">
+            <button class="mw-btn" onclick="exitCompose()">← 返回原邮件</button>
+            <button class="mw-btn" onclick="showToast('演示：草稿已保存到 ctx.storageDomain')">保存草稿</button>
+            <button class="mw-btn" onclick="regenerateDraft('${mail.id}',false)">✨ ${state.dirty ? '按当前语气重新生成' : 'AI 重新生成'}</button>
+            <button class="mw-btn" onclick="showToast('演示：测试邮件已发送到 ${esc(mail.draft.to[0] || '')}')">发送测试邮件</button>
+            <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+              ${ext ? `<span class="mw-tag reply">⚠ 含 ${ext} 位外部收件人</span>` : ''}
+              <button id="send-btn" class="mw-btn primary" ${ph || noRcpt ? `disabled title="${ph ? '存在未确认占位符，无法发送' : '没有收件人，无法发送'}"` : ''} onclick="openSendConfirm()">
+                🚀 ${state.sendMode === 'individual' ? `分别单发给 ${total} 人` : `发送给 ${total} 位收件人`}（演示）
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDrawer(mail) {
+      if (!state.drawerOpen) return '';
+      const cls = state.drawerPinned ? 'mwd-drawer pinned' : 'mwd-drawer overlay';
+      const backdrop = state.drawerPinned ? '' : `<div class="drawer-backdrop open" onclick="toggleDrawer()"></div>`;
+      return `
+        ${backdrop}
+        <aside class="${cls}" aria-label="AI 分析面板">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong style="font-size:13px;">🧠 AI 分析面板</strong>
+            <div style="display:flex;gap:4px;">
+              <button class="mw-btn sm" title="固定为第三栏（宽屏可用）" onclick="togglePin()">${state.drawerPinned ? '📌 已固定' : '📌 固定'}</button>
+              <button class="dsh-icon-btn" onclick="toggleDrawer()">✕</button>
+            </div>
+          </div>
+          <div class="mw-card" style="padding:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong style="font-size:12.5px;">邮件分析</strong>
+              <button class="mw-btn sm" onclick="reanalyze('${mail.id}')">重分析</button>
+            </div>
+            <p style="margin:0 0 8px;font-size:12.5px;color:var(--dsw-alias-label-secondary);">${esc(mail.aiSummary)}</p>
+            <div style="padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);font-size:12px;">
+              <strong>回复建议：</strong>${esc(mail.aiReplyHint)}
+            </div>
+            <div class="ai-strip-meta" style="margin-top:8px;">${esc(mail.analysis.model)} · ${esc(mail.analysis.analyzedAt)}</div>
+          </div>
+          ${mail.pendingReply ? `
+            <div class="mw-card" style="padding:12px;">
+              <strong style="font-size:12.5px;">❓ 待答问题 (${mail.pendingReply.questions.length})</strong>
+              <ul style="margin:8px 0 0;padding-left:18px;font-size:12.5px;">
+                ${mail.pendingReply.questions.map(q => `<li style="margin-bottom:4px;">${esc(q.text)}</li>`).join('')}
+              </ul>
+              <div class="ai-strip-meta" style="margin-top:8px;">提出人：${esc(mail.pendingReply.askedBy)} · 截止 ${esc(mail.pendingReply.deadline)}</div>
+            </div>` : ''}
+          <div class="mw-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:12.5px;">✅ 提取的待办 (${mail.todos.length})</strong>
+              <button class="mw-btn sm" onclick="addTodo('${mail.id}')">+ 添加</button>
+            </div>
+            ${mail.todos.length ? mail.todos.map(t => todoRowHtml(mail.id, t)).join('') : '<div style="font-size:12px;color:var(--dsw-alias-label-tertiary);">未检测到行动待办</div>'}
+          </div>
+          ${mail.draft ? `
+            <div class="mw-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+              <strong style="font-size:12.5px;">✉️ ${mail.analysis.status === 'none' ? '本地空白回复草稿' : '示例回复草稿'}</strong>
+              <div style="font-size:12px;color:var(--dsw-alias-label-secondary);">
+                目标：${mail.draft.to.map(esc).join(', ')}<br/>
+                ${hasPlaceholders(mail) ? `<span class="mw-tag pending" style="margin-top:4px;">⚠ ${placeholderCount(mail)} 处需确认</span>` : '无待确认项'}
+              </div>
+              <button class="mw-btn soft" onclick="enterCompose()">打开撰写与预览 →</button>
+            </div>` : ''}
+        </aside>
+      `;
+    }
+
+    // ---- account wizard (模拟：邮箱优先 → 探测 → 检测 → 同步/AI) ---------------
+    let wizard = { step: 1, email: '', password: '', detected: null, checksDone: false, aiEnabled: true, keepCopy: true };
+    function renderAccountWizard() {
+      if (!state.accountModalOpen) return '';
+      const steps = ['邮箱地址', '自动探测 (模拟)', '连接检测 (模拟)', '同步与 AI'];
+      const stepBodies = {
+        1: `
+          <div class="mw-field"><label>邮箱地址</label><input class="mw-input" placeholder="you@your-domain.com" value="${esc(wizard.email)}" oninput="wizard.email=this.value" /></div>
+          <div class="mw-field"><label>密码 / 应用密钥</label><input class="mw-input" type="password" placeholder="保存至 DSH Credentials（演示，不真正保存）" oninput="wizard.password=this.value" /></div>
+          <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary);margin-top:8px;">凭据将托管至 DSH Credentials；编辑已有账号时留空表示不修改。</div>
+        `,
+        2: `
+          <div style="font-size:12.5px;color:var(--dsw-alias-label-secondary);margin-bottom:10px;">按以下顺序模拟探测 <strong>${esc(wizard.email || 'your@domain')}</strong> 的配置：</div>
+          ${['Exchange Autodiscover（含 SRV 与重定向链）', '常见服务商预设', 'DNS SRV / MX 推断'].map((s, i) => `
+            <div class="check-row"><span>${wizard.detected !== null ? (wizard.detected === i ? '✅' : (i < wizard.detected ? '·' : '—')) : '…'}</span><span style="flex:1;">${s}</span>
+              ${wizard.detected === i ? '<span class="check-badge ok">命中 (模拟)</span>' : ''}
+            </div>`).join('')}
+          ${wizard.detected !== null ? `
+            <div class="mw-card" style="padding:10px 12px;margin-top:10px;font-size:12.5px;">
+              <strong>探测结果（模拟）：</strong>${wizard.detected === 0 ? 'Exchange EWS' : wizard.detected === 1 ? 'IMAP + SMTP（推荐，POP3 无已读同步）' : '手动配置'}
+              ${wizard.detected === 0 ? `<div class="mw-field" style="margin-top:8px;"><label>EWS 端点</label><input class="mw-input" value="https://mail.${esc((wizard.email.split('@')[1] || 'your-domain.com'))}/EWS/Exchange.asmx" /></div>` : ''}
+            </div>` : `<div style="margin-top:8px;"><button class="mw-btn" onclick="runDetect()">开始探测（模拟）</button></div>`}
+          <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary);margin-top:10px;">高级设置：可手动改为 POP3+SMTP / IMAP+SMTP / EWS，并选择认证方式（NTLM / Basic / OAuth）。</div>
+        `,
+        3: `
+          <div style="font-size:12.5px;color:var(--dsw-alias-label-secondary);margin-bottom:10px;">分项检测（<strong>模拟演示</strong>；点击下方按钮后才显示结果）：</div>
+          ${wizard.checksDone ? [
+            ['DNS 解析', 'ok', 'mail.your-domain.com → 203.0.113.10（模拟）'],
+            ['TCP 连接', 'ok', '993 / 443 可连通（模拟）'],
+            ['TLS 证书', 'warn', '自签名证书 — 显示 SHA-256 指纹，支持"仅信任此证书"（证书固定，按账号保存）'],
+            ['认证', 'ok', 'NTLM / OAuth 均可用（模拟）'],
+            ['收信', 'ok', 'IMAP IDLE / EWS Streaming（模拟）'],
+            ['发信', 'ok', 'SMTP AUTH · 与收信同账号（默认）（模拟）'],
+          ].map(([name, st_, detail]) => `
+            <div class="check-row">
+              <span>${st_ === 'ok' ? '✅' : '⚠️'}</span>
+              <span style="flex:1;"><strong>${name}</strong><div style="font-size:11px;color:var(--dsw-alias-label-tertiary);">${detail}</div></span>
+              <span class="check-badge ${st_ === 'ok' ? 'ok' : 'warn'}">${st_ === 'ok' ? '通过 (模拟)' : '需确认 (模拟)'}</span>
+            </div>`).join('') : `
+            <div class="check-row"><span style="color:var(--dsw-alias-label-tertiary);">尚未检测 — 点击「开始检测（模拟）」后逐项显示结果</span></div>`}
+          <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary);margin-top:8px;">不提供全局"忽略 TLS 错误"；证书变更后需重新确认。</div>
+          <div style="margin-top:8px;"><button class="mw-btn" onclick="runChecks()">${wizard.checksDone ? '重新检测（模拟）' : '开始检测（模拟）'}</button></div>
+        `,
+        4: `
+          <div class="mw-field"><label>同步起始</label>
+            <select class="mw-select"><option>最近 30 天</option><option>最近 90 天</option><option>全部</option></select>
+          </div>
+          ${wizard.detected === 0 || wizard.detected === 1 ? `<div class="mw-field"><label>同步文件夹</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">${['收件箱','已发送','归档','草稿'].map(f => `<span class="mw-tag">${f}</span>`).join('')}</div></div>` : ''}
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:10px;">
+            <input type="checkbox" ${wizard.aiEnabled ? 'checked' : ''} onchange="wizard.aiEnabled=this.checked" /> 允许 AI 分析（演示；每次拉取后仍须确认）
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:10px;">
+            <input type="checkbox" ${wizard.keepCopy ? 'checked' : ''} onchange="wizard.keepCopy=this.checked" /> POP3：在服务器保留副本（如适用）
+          </label>
+          <div class="mw-field"><label>AI 排除规则（可选）</label><input class="mw-input" placeholder="如：排除来自 legal@… 的邮件不做 AI 分析" /></div>
+        `,
+      };
+      return `
+        <div class="mw-overlay">
+          <div class="mw-modal" role="dialog" aria-modal="true" aria-label="添加邮箱账号">
+            <div class="mw-modal-head">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <strong>添加邮箱账号</strong>
+                <span class="mw-tag">演示向导 · 不产生真实连接</span>
+              </div>
+              <button class="dsh-icon-btn" onclick="closeAccountWizard()">✕</button>
+            </div>
+            <div class="mw-modal-body">
+              <div class="wizard-steps">
+                ${steps.map((s, i) => `<div class="wizard-step ${wizard.step === i + 1 ? 'active' : ''}">${i + 1}. ${s}</div>`).join('')}
+              </div>
+              <div style="margin-bottom:14px;">
+                <div style="font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);margin-bottom:6px;">已接入账号</div>
+                ${state.accounts.map(a => `
+                  <div class="check-row">
+                    <span class="acc-dot" style="background:${a.color}"></span>
+                    <span style="flex:1;"><strong>${esc(a.label)}</strong><div style="font-size:11px;color:var(--dsw-alias-label-tertiary);">${esc(a.address)} · ${esc(a.protocol)} · 上次同步 ${esc(a.lastSync)}</div></span>
+                    <span class="mw-tag ${a.status === 'ok' ? 'done' : 'urgent'}">${a.status === 'ok' ? '● 正常' : esc(a.status)}</span>
+                  </div>`).join('')}
+              </div>
+              <div style="border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px;">
+                ${stepBodies[wizard.step]}
+                <div style="display:flex;justify-content:space-between;margin-top:14px;">
+                  <button class="mw-btn" ${wizard.step === 1 ? 'disabled' : ''} onclick="wizard.step--;render()">← 上一步</button>
+                  ${wizard.step < 4
+                    ? `<button class="mw-btn primary" onclick="wizard.step++;render()">下一步 →</button>`
+                    : `<button class="mw-btn primary" onclick="closeAccountWizard();showToast('演示：账号配置已保存（未真实连接）')">保存账号（演示）</button>`}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 拉取和分析严格分开。模拟清单的勾选与规则保存在内存中。
+    function renderPrivacyReview() {
+      const p = state.privacy;
+      if (!p.reviewOpen) return '';
+      const selected = state.mails.filter(m => p.selection[m.id]).length;
+      return `
+        <div class="mw-overlay">
+          <div class="mw-modal" style="width:min(840px,96vw)" role="dialog" aria-modal="true" aria-label="选择要分析的邮件">
+            <div class="mw-modal-head"><strong>选择要分析的邮件</strong><button class="dsh-icon-btn" aria-label="取消" onclick="closePrivacyReview()">✕</button></div>
+            <div class="mw-modal-body">
+              <div class="mw-card" style="padding:12px;margin-bottom:12px;background:var(--dsw-alias-bg-base)">
+                <strong>🔒 隐私保护规则（仅本次原型内存有效）</strong>
+                <p style="margin:5px 0;color:var(--dsw-alias-label-secondary)">拉取仅模拟本地获取和缓存，不等于 AI 分析；规则不能阻止本地拉取或缓存。关键词无法识别全部隐私，请逐封检查。</p>
+                <label><input type="checkbox" ${p.enabled ? 'checked' : ''} onchange="setPrivacyOption('enabled',this.checked)"> 启用关键词保护</label>
+                <span style="margin-left:12px">匹配范围：</span>
+                <label><input type="checkbox" ${p.subject ? 'checked' : ''} onchange="setPrivacyOption('subject',this.checked)"> 主题</label>
+                <label><input type="checkbox" ${p.body ? 'checked' : ''} onchange="setPrivacyOption('body',this.checked)"> 正文</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin:9px 0">${p.keywords.map((k,i) => `<span class="mw-chip"><label><input type="checkbox" ${p.disabledKeywords.includes(k) ? '' : 'checked'} onchange="togglePrivacyKeyword(${i},this.checked)" /> ${esc(k)}</label> <button aria-label="删除关键词 ${esc(k)}" onclick="removePrivacyKeyword(${i})">×</button></span>`).join('') || '<span>暂无关键词</span>'}</div>
+                <div style="display:flex;gap:6px"><input id="privacy-keyword" class="mw-input" aria-label="新增屏蔽关键词" placeholder="新增关键词" value="${esc(p.newKeyword)}" oninput="state.privacy.newKeyword=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();addPrivacyKeyword()}" /><button class="mw-btn" onclick="addPrivacyKeyword()">添加</button></div>
+                <div style="margin-top:8px;font-size:11.5px;color:var(--dsw-alias-label-secondary)">命中或正文未获取/检查失败默认不选；保护停用或未选择范围时全部视为未检查。可手动勾选覆盖。</div>
+                ${p.selectionReset ? `<div role="status" style="margin-top:6px;color:var(--dsw-alias-state-warn-primary)">规则已更改：已重新检查并取消风险项；原先未选的邮件不会自动加入，请重新核对。</div>` : ''}
+              </div>
+              <div style="font-weight:600;margin:8px 0">本次拉取清单（演示）：<span id="privacy-selected-count">${selected}</span> / ${state.mails.length} 封已勾选</div>
+              ${state.mails.map(m => { const result = privacyResult(m); return `
+                <label class="check-row" style="align-items:flex-start;cursor:pointer">
+                  <input type="checkbox" data-privacy-mail="${m.id}" ${p.selection[m.id] ? 'checked' : ''} onchange="setPrivacySelection('${m.id}',this.checked)" />
+                  <span style="flex:1;min-width:0"><strong>${esc(m.subject)}</strong><br/><span style="color:var(--dsw-alias-label-secondary)">${esc(m.fromName)} &lt;${esc(m.fromEmail)}&gt; · ${esc(m.time)}</span><br/><span style="color:${result.risk ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)'}">${esc(result.label)}</span></span>
+                </label>`; }).join('')}
+              <p style="color:var(--dsw-alias-label-secondary)"><strong>确认后拟发送给：</strong>DeepSeek V4.1（模拟模型）；<strong>字段：</strong>所选邮件的发件人、收件人、主题、时间、正文及草稿内容（如有），不含附件。实际原型不连接网络、不调用模型、不持久缓存。</p>
+              <div style="display:flex;gap:8px;justify-content:flex-end"><button class="mw-btn" onclick="closePrivacyReview()">取消，不分析</button><button id="privacy-confirm" class="mw-btn primary" ${selected ? '' : 'disabled'} onclick="confirmPrivacyBatch()">确认模拟分析（${selected}）</button></div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderSinglePrivacyConfirm() {
+      const pending = state.privacy.singleAction;
+      if (!pending) return '';
+      const mail = state.mails.find(m => m.id === pending.mailId);
+      if (!mail) return '';
+      const label = { compose: '生成回复', analyze: '重分析', regenerate: 'AI 重新生成草稿' }[pending.action];
+      return `<div class="mw-overlay"><div class="mw-modal" role="dialog" aria-modal="true" aria-label="敏感邮件确认">
+        <div class="mw-modal-head"><strong>隐私提醒 · ${label}</strong><button class="dsh-icon-btn" aria-label="取消" onclick="cancelSinglePrivacy()">✕</button></div>
+        <div class="mw-modal-body"><p><strong>${esc(mail.subject)}</strong></p><p style="color:var(--dsw-alias-state-error-primary)">${esc(privacyResult(mail).label)}</p>
+          <p>此操作拟向 DeepSeek V4.1（模拟）提供发件人、收件人、主题、时间、正文及草稿内容（如有），不含附件。规则不阻止本地拉取或缓存。</p>
+          <p>这是原型演示：确认后仅改变内存中的演示状态，不会连接网络或调用模型。取消不会执行该操作。</p>
+          <div style="display:flex;gap:8px;justify-content:flex-end"><button class="mw-btn" onclick="cancelSinglePrivacy()">取消</button><button class="mw-btn primary" onclick="confirmSinglePrivacy()">确认模拟${label}</button></div>
+        </div></div></div>`;
+    }
+
+    function renderSendConfirm(mail) {
+      if (!state.sendConfirmOpen) return '';
+      const ext = externalCount(mail);
+      const modeLbl = state.sendMode === 'individual' ? '逐个单发' : '回复全部';
+      const acc = state.accounts.find(a => a.id === (mail.draft?.fromAccount || mail.accountId));
+      return `
+        <div class="mw-overlay">
+          <div class="mw-modal" style="width:min(460px,94vw);" role="dialog" aria-modal="true">
+            <div class="mw-modal-head"><strong>发送确认（演示）</strong><button class="dsh-icon-btn" onclick="state.sendConfirmOpen=false;render()">✕</button></div>
+            <div class="mw-modal-body">
+              <p style="font-size:13px;">将以【<strong>${modeLbl}</strong>】通过【${esc(acc?.protocol || '')} · ${esc(acc?.address || '')}】发送给 <strong>${recipientCount(mail)}</strong> 人${ext ? `（<strong style="color:var(--dsw-alias-state-warn-primary)">${ext} 位外部</strong>）` : ''}。</p>
+              <p style="font-size:11.5px;color:var(--dsw-alias-label-tertiary);">原型演示：不产生真实发送。发送成功后待回复将自动关闭，并询问是否完成关联待办。</p>
+              <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+                <button class="mw-btn" onclick="state.sendConfirmOpen=false;render()">取消</button>
+                <button class="mw-btn primary" onclick="doSend('${mail.id}')">确认发送（演示）</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function todoRowHtml(mailId, t) {
+      return `
+        <label class="mw-todo-item ${t.done ? 'checked' : ''}">
+          <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo('${mailId}','${t.id}')" />
+          <div style="min-width:0;flex:1;">
+            <div class="mw-todo-text" style="font-size:12.5px;">${esc(t.text)}</div>
+            <div style="font-size:11px;color:var(--dsw-alias-label-tertiary);">截止：${esc(t.due)} · ${esc(t.owner)} · ${t.origin === 'ai' ? '🧠 AI' : '✎ 手动'}</div>
+          </div>
+        </label>
+      `;
+    }
+
+    // ---- actions -------------------------------------------------------------
+    window.onSearch = (val) => { state.search = val; render(); const el = document.getElementById('mw-search-input'); if (el) { el.focus(); el.setSelectionRange(val.length, val.length); } };
+    window.toggleAccountMenu = (e) => { e.stopPropagation(); state.accountMenuOpen = !state.accountMenuOpen; state.filterMenuOpen = false; render(); };
+    window.setAccountFilter = (id) => { state.activeAccount = id; state.accountMenuOpen = false; render(); };
+    window.setFolder = (accId, folder) => { state.activeAccount = accId; state.activeFolder = folder; state.accountMenuOpen = false; render(); showToast(`演示：切换到 ${folder}（文件夹内容未筛选）`); };
+    window.toggleFilterMenu = (e) => { e.stopPropagation(); state.filterMenuOpen = !state.filterMenuOpen; state.accountMenuOpen = false; render(); };
+    window.toggleFilter = (k) => { if (k === 'unread') state.filterUnread = !state.filterUnread; else state.filterUrgent = !state.filterUrgent; render(); };
+    window.clearFilters = () => { state.filterUnread = false; state.filterUrgent = false; state.filterMenuOpen = false; state.search = ''; render(); };
+    window.setView = (v) => { state.view = v; render(); };
+    window.selectMail = (id) => {
+      state.selectedMailId = id;
+      const m = state.mails.find(x => x.id === id);
+      if (m) m.unread = false;
+      state.mobilePaneOpen = true;
+      state.mode = 'read';
+      render();
+    };
+    window.closeMobilePane = () => { state.mobilePaneOpen = false; state.mode = 'read'; render(); };
+    window.toggleStrip = () => { state.stripExpanded = !state.stripExpanded; render(); };
+    window.toggleDrawer = () => { state.drawerOpen = !state.drawerOpen; if (!state.drawerOpen) state.drawerPinned = false; render(); };
+    window.togglePin = () => { state.drawerPinned = !state.drawerPinned; render(); };
+    window.toggleTodo = (mailId, todoId) => {
+      const m = state.mails.find(x => x.id === mailId);
+      const t = m?.todos.find(x => x.id === todoId);
+      if (t) t.done = !t.done;
+      render();
+    };
+    window.addTodo = (mailId) => {
+      const text = prompt('新增待办事项内容：', '确认回复后的最终抄送名单');
+      if (!text) return;
+      const m = state.mails.find(x => x.id === mailId);
+      m.todos.push({ id: 't' + Date.now(), text, due: '今天 18:00', owner: '我', origin: 'user', done: false });
+      render();
+      showToast('已添加待办事项');
+    };
+    window.syncMails = () => {
+      // 展示虚构的本地拉取结果，不进行网络或 AI 调用。
+      resetPrivacySelection();
+      state.privacy.selectionReset = false;
+      state.privacy.reviewOpen = true;
+      render();
+    };
+    window.closePrivacyReview = () => { state.privacy.reviewOpen = false; render(); };
+    window.setPrivacyOption = (field, value) => {
+      if (!['enabled', 'subject', 'body'].includes(field)) return;
+      state.privacy[field] = value;
+      privacyChanged();
+    };
+    window.addPrivacyKeyword = () => {
+      const p = state.privacy;
+      const word = p.newKeyword.trim();
+      if (!word) return;
+      if (p.keywords.some(k => k.toLocaleLowerCase() === word.toLocaleLowerCase())) { showToast('关键词已存在'); return; }
+      p.keywords.push(word); p.newKeyword = '';
+      privacyChanged();
+      document.getElementById('privacy-keyword')?.focus();
+    };
+    window.togglePrivacyKeyword = (index, enabled) => {
+      const p = state.privacy, word = p.keywords[index];
+      if (!word) return;
+      p.disabledKeywords = p.disabledKeywords.filter(k => k !== word);
+      if (!enabled) p.disabledKeywords.push(word);
+      privacyChanged();
+    };
+    window.removePrivacyKeyword = (index) => {
+      const p = state.privacy, word = p.keywords[index];
+      p.disabledKeywords = p.disabledKeywords.filter(k => k !== word);
+      p.keywords.splice(index, 1); privacyChanged();
+    };
+    window.setPrivacySelection = (id, checked) => {
+      if (!state.mails.some(m => m.id === id)) return;
+      state.privacy.selection[id] = checked;
+      const count = state.mails.filter(m => state.privacy.selection[m.id]).length;
+      const label = document.getElementById('privacy-selected-count');
+      const button = document.getElementById('privacy-confirm');
+      if (label) label.textContent = String(count);
+      if (button) { button.disabled = !count; button.textContent = `确认模拟分析（${count}）`; }
+    };
+    function markSimulatedAnalysis(mail) {
+      mail.analysis = { status: 'simulated', model: '模拟模型（无调用）', analyzedAt: '刚刚（演示）' };
+      if (mail.id.startsWith('s')) {
+        mail.aiSummary = '模拟分析状态（没有真实 AI 分析）';
+        mail.aiReplyHint = '演示数据：未调用模型，需自行核实。';
+      }
+    }
+    window.confirmPrivacyBatch = () => {
+      const selected = state.mails.filter(m => state.privacy.selection[m.id]);
+      if (!selected.length) return;
+      selected.forEach(markSimulatedAnalysis);
+      state.privacy.reviewOpen = false;
+      render();
+      showToast(`演示：已为 ${selected.length} 封标记模拟分析；没有发送邮件或调用模型`);
+    };
+    function requestSinglePrivacy(action, mailId, regenConfirmed = false) {
+      const mail = state.mails.find(m => m.id === mailId);
+      if (!mail) return;
+      if (privacyResult(mail).risk) {
+        state.privacy.singleAction = { action, mailId, regenConfirmed };
+        render();
+      } else executeSingleAction(action, mailId, regenConfirmed);
+    }
+    function executeSingleAction(action, mailId, regenConfirmed) {
+      if (action === 'compose') openCompose();
+      else if (action === 'analyze') {
+        const mail = state.mails.find(m => m.id === mailId);
+        if (!mail) return;
+        markSimulatedAnalysis(mail); render();
+        showToast('演示：已更新模拟状态；没有发送内容或调用模型');
+      } else if (action === 'regenerate') doRegenerateDraft(mailId, regenConfirmed);
+    }
+    window.cancelSinglePrivacy = () => { state.privacy.singleAction = null; render(); };
+    window.confirmSinglePrivacy = () => {
+      const pending = state.privacy.singleAction;
+      if (!pending) return;
+      state.privacy.singleAction = null;
+      executeSingleAction(pending.action, pending.mailId, pending.regenConfirmed);
+    };
+    window.reanalyze = (mailId) => requestSinglePrivacy('analyze', mailId);
+    window.enterCompose = () => requestSinglePrivacy('compose', selectedMail().id);
+    function openCompose() {
+      state.mode = 'compose';
+      state.composeTab = 'edit';
+      state.dirty = false;
+      state.confirmRegen = false;
+      state.showBcc = false;
+      state.sendMode = 'group';
+      state.chipInputs = { to: '', cc: '', bcc: '' };
+      const m = selectedMail();
+      state.tone = '专业得体';
+      state.template = 'card';
+      render();
+    };
+    window.exitCompose = () => {
+      state.mode = 'read';
+      state.confirmRegen = false;
+      state.chipInputs = { to: '', cc: '', bcc: '' };
+      render();
+    };
+    window.setPreviewMode = (m) => { state.previewMode = m; render(); };
+    window.setSendMode = (v) => { state.sendMode = v; if (v === 'individual') state.showBcc = true; render(); };
+    window.setTone = (v) => { state.tone = v; /* 不自动重新生成，避免覆盖用户编辑 */ render(); };
+    window.setFromAccount = (mailId, accId) => {
+      const m = state.mails.find(x => x.id === mailId);
+      if (m?.draft) { m.draft.fromAccount = accId; state.dirty = true; }
+      const acc = state.accounts.find(a => a.id === accId);
+      showToast(`演示：发件账户已切换为 ${acc?.address || accId}`);
+    };
+    // 输入中只更新数据与预览 DOM，不整体 render()，避免失焦
+    function refreshPreview() {
+      const mail = selectedMail();
+      const d = mail?.draft;
+      const stage = document.getElementById('preview-stage');
+      if (!d || !stage) return;
+      const allRcpt = [...d.to, ...d.cc, ...d.bcc];
+      const previewRcpt = allRcpt[Math.min(state.previewRecipientIdx, Math.max(0, allRcpt.length - 1))] || d.to[0];
+      if (state.previewMode === 'text') {
+        stage.innerHTML = `<pre style="margin:0;white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:12px;">主题: ${esc(d.subject)}\n${esc(d.greeting)}\n\n${esc(d.opening)}\n\n${d.bullets.map(b => '- ' + esc(b)).join('\n')}\n\n${esc(d.closing)}\n-- \n${esc(d.signature)}\n\n（纯文本版本：自动生成 · 与 HTML 版同步，以 multipart/alternative 发送）</pre>`;
+      } else {
+        stage.innerHTML = `<div class="mw-preview-frame ${state.previewMode === 'mobile' ? 'mobile' : ''} ${state.previewMode === 'dark' ? 'email-dark' : ''}">${buildPreviewEmailHtml(mail, d, state.previewMode === 'dark', previewRcpt)}</div>`;
+      }
+      // 实时更新发送按钮与占位符警告条
+      const btn = document.getElementById('send-btn');
+      const ph = placeholderCount(mail);
+      const noRcpt = recipientCount(mail) === 0;
+      const blocked = ph > 0 || noRcpt;
+      if (btn) {
+        btn.disabled = blocked;
+        btn.title = ph > 0 ? '存在未确认占位符，无法发送' : (noRcpt ? '没有收件人，无法发送' : '');
+      }
+      let warn = document.getElementById('ph-warn');
+      if (ph > 0 && !warn) {
+        // 初次输入出占位符：动态插入警告条
+        warn = document.createElement('div');
+        warn.id = 'ph-warn';
+        warn.style.cssText = 'padding:8px 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);font-size:12px;color:var(--dsw-alias-state-error-primary);';
+        const quote = document.querySelector('.quote-card');
+        quote?.after(warn);
+      }
+      if (warn) {
+        warn.style.display = ph > 0 ? '' : 'none';
+        if (ph > 0) warn.innerHTML = `⚠ 草稿含 ${ph} 处 ⟦需确认⟧ 占位符 —— AI 未在原文中找到的事实数据。请补全后才能发送。`;
+      }
+    }
+    window.draftEdit = (mailId, field, value) => {
+      const m = state.mails.find(x => x.id === mailId);
+      if (m?.draft) { m.draft[field] = value; state.dirty = true; state.confirmRegen = false; }
+      refreshPreview();
+    };
+    window.draftBulletsEdit = (mailId, text) => {
+      const m = state.mails.find(x => x.id === mailId);
+      if (m?.draft) { m.draft.bullets = text.split('\n'); state.dirty = true; state.confirmRegen = false; }
+      refreshPreview();
+    };
+    window.addRecipient = (mailId, kind, inputEl) => {
+      const val = inputEl.value.trim();
+      if (!val) return;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) { showToast('邮箱格式不正确'); return; }
+      const m = state.mails.find(x => x.id === mailId);
+      const d = m?.draft;
+      if (d && !d.to.includes(val) && !d.cc.includes(val) && !d.bcc.includes(val)) d[kind].push(val);
+      state.chipInputs[kind] = '';
+      render();
+    };
+    window.removeRecipient = (mailId, kind, idx) => {
+      const m = state.mails.find(x => x.id === mailId);
+      m?.draft?.[kind].splice(idx, 1);
+      render();
+    };
+    window.acceptAiRecipient = (mailId, addr) => {
+      const m = state.mails.find(x => x.id === mailId);
+      const d = m?.draft;
+      if (!d) return;
+      d.aiSuggested = (d.aiSuggested || []).filter(a => a !== addr);
+      if (!d.to.includes(addr) && !d.cc.includes(addr) && !d.bcc.includes(addr)) d.cc.push(addr);
+      render();
+      showToast(`已将 AI 建议的 ${addr} 加入抄送`);
+    };
+    window.toggleAddGroup = (e) => { e.stopPropagation(); state.addGroupOpen = !state.addGroupOpen; render(); };
+    window.addGroup = (mailId, gi) => {
+      const m = state.mails.find(x => x.id === mailId);
+      const grp = state.contactGroups[gi];
+      const d = m?.draft;
+      if (!d || !grp) return;
+      const self = state.accounts.map(a => a.address);
+      let added = 0;
+      for (const e of grp.emails) {
+        if (self.includes(e)) continue; // 排除自己
+        if (!d.to.includes(e) && !d.cc.includes(e) && !d.bcc.includes(e)) { d.cc.push(e); added++; }
+      }
+      state.addGroupOpen = false;
+      render();
+      showToast(`已将「${grp.name}」${added} 位成员加入抄送（已排除本人与重复）`);
+    };
+    window.regenerateDraft = (mailId, confirmed) => {
+      if (state.dirty && !confirmed) return doRegenerateDraft(mailId, false);
+      requestSinglePrivacy('regenerate', mailId, confirmed);
+    };
+    function doRegenerateDraft(mailId, confirmed) {
+      const m = state.mails.find(x => x.id === mailId);
+      if (!m?.draft) return;
+      if (state.dirty && !confirmed) {
+        // dirty 时不覆盖：显示持久确认条（重渲染会保留用户已输入的草稿值，因为 input value 来自 state.draft）
+        state.confirmRegen = true;
+        render();
+        return;
+      }
+      const toneOpening = {
+        '专业得体': '感谢您的来信！针对邮件中确认的事项，现逐项反馈如下：',
+        '简洁高效': '收到，核心结论与执行安排同步如下：',
+        '温和致谢': '非常感谢您的细致推进与提醒！以下为我们的最新进展说明：',
+        '坚定推进': '为确保整体节点按期交付，现明确关键口径与落地时间如下：',
+      };
+      m.draft.opening = toneOpening[state.tone] || m.draft.opening;
+      state.dirty = false;
+      state.confirmRegen = false;
+      render();
+      showToast(`✨ 演示：已按「${state.tone}」风格重新生成（无真实 AI 调用）`);
+    };
+    window.openSendConfirm = () => {
+      const m = selectedMail();
+      if (hasPlaceholders(m)) { showToast('存在未确认的 ⟦需确认⟧ 占位符，无法发送'); return; }
+      if (recipientCount(m) === 0) { showToast('没有收件人，无法发送'); return; }
+      state.sendConfirmOpen = true;
+      render();
+    };
+    window.doSend = (mailId) => {
+      const m = state.mails.find(x => x.id === mailId);
+      if (!m) return;
+      m.replied = true;
+      m.unread = false;
+      m.pendingReply = null; // 发送后不再显示待答问题
+      state.sendConfirmOpen = false;
+      state.mode = 'read';
+      const openTodos = m.todos.filter(t => !t.done).length;
+      render();
+      showToast(`🚀 演示：已发送（无真实网络）。待回复已关闭${openTodos ? `，可一并完成 ${openTodos} 条关联待办` : ''}`);
+    };
+    window.openAccountWizard = () => { state.accountModalOpen = true; state.accountMenuOpen = false; wizard = { step: 1, email: '', password: '', detected: null, checksDone: false, aiEnabled: true, keepCopy: true }; render(); };
+    window.closeAccountWizard = () => { state.accountModalOpen = false; render(); };
+    window.runDetect = () => {
+      wizard.detected = 0;
+      render();
+      showToast('演示：Autodiscover 探测完成（模拟）');
+    };
+    window.runChecks = () => {
+      wizard.checksDone = true;
+      render();
+      showToast('演示：连接检测完成（模拟）');
+    };
+    window.toggleSidebar = () => { state.sidebarCollapsed = !state.sidebarCollapsed; render(); };
+    window.toggleTheme = () => {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      render();
+    };
+
+    // 点击空白处关闭下拉
+    document.addEventListener('click', () => {
+      if (state.accountMenuOpen || state.filterMenuOpen || state.addGroupOpen) {
+        state.accountMenuOpen = false; state.filterMenuOpen = false; state.addGroupOpen = false;
+        render();
+      }
+    });
+    // Esc 关闭浮层
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (state.privacy.singleAction) { cancelSinglePrivacy(); }
+      else if (state.privacy.reviewOpen) { closePrivacyReview(); }
+      else if (state.sendConfirmOpen) { state.sendConfirmOpen = false; render(); }
+      else if (state.accountModalOpen) { state.accountModalOpen = false; render(); }
+      else if (state.drawerOpen) { state.drawerOpen = false; state.drawerPinned = false; render(); }
+      else if (state.mode === 'compose') { state.mode = 'read'; render(); }
+    });
+
+    // =========================================================================
+    // Root Render
+    // =========================================================================
+    function render() {
+      const st = stats();
+      const mail = selectedMail();
+      const paneHtml = state.mode === 'compose' && mail.draft ? renderCompose(mail) : renderReader(mail);
+      const badge = st.overdue + st.dueToday; // 侧栏 badge：今日截止 + 已逾期（相加）
+
+      document.getElementById('root').innerHTML = `
+        <div class="dsh-frame">
+          <aside class="dsh-sidebar ${state.sidebarCollapsed ? 'collapsed' : ''}" aria-label="DSH 左侧侧边栏">
+            <div class="dsh-sb-top">
+              <div class="dsh-brand">
+                <div class="dsh-brand-logo">D</div>
+                <span class="dsh-brand-name">DeepSeek Harness</span>
+              </div>
+              <button class="dsh-icon-btn" title="折叠/展开侧边栏" onclick="toggleSidebar()">◧</button>
+            </div>
+            <button class="dsh-sb-new" onclick="showToast('原型演示：此处在真实 DSH 中打开新对话')">
+              <span>＋</span><span class="dsh-wide-only">新建会话</span>
+            </button>
+            <nav class="dsh-panellist" aria-label="全局面板">
+              <button class="dsh-panel-row" onclick="showToast('切换到内置「插件」管理页')">
+                <span>🧩</span><span class="dsh-wide-only">插件</span>
+              </button>
+              <button class="dsh-panel-row" onclick="showToast('切换到内置「自动化任务」页')">
+                <span>🕒</span><span class="dsh-wide-only">自动化任务</span>
+              </button>
+              <button class="dsh-panel-row active" aria-current="page" title="邮件工作台">
+                <span>✉️</span>
+                <span class="dsh-wide-only">邮件工作台</span>
+                ${badge ? `<span class="dsh-panel-badge">${badge}</span>` : ''}
+              </button>
+            </nav>
+            <div class="dsh-sb-sessions dsh-wide-only">
+              <div class="dsh-sb-section-title">工作区会话</div>
+              <button class="dsh-session-item">dsh_plugins · 邮件工作台规划</button>
+              <button class="dsh-session-item">Q4 预算数据核对脚本</button>
+              <button class="dsh-session-item">Webhook 401 签名排查</button>
+            </div>
+            <div class="dsh-sb-footer">
+              <button class="dsh-panel-row" style="height:32px;" onclick="showToast('设置 → 插件配置')">
+                <span>⚙️</span><span class="dsh-wide-only">设置</span>
+              </button>
+            </div>
+          </aside>
+
+          <main class="dsh-main">
+            <div class="mwd-root">
+              ${renderTopbar()}
+              <div class="mwd-body ${state.drawerOpen && state.drawerPinned ? 'drawer-pinned' : ''}">
+                ${renderList()}
+                <section class="mwd-pane ${state.mobilePaneOpen ? '' : 'hidden-mobile'}">
+                  ${paneHtml}
+                </section>
+                ${renderDrawer(mail)}
+              </div>
+            </div>
+          </main>
+        </div>
+
+        ${renderAccountWizard()}
+        ${renderSendConfirm(mail)}
+        ${renderPrivacyReview()}
+        ${renderSinglePrivacyConfirm()}
+        <!-- Toast 常驻元素，由 showToast 直接控制显隐/内容，不参与整体 render -->
+        <div id="mw-toast" class="mw-toast" role="status" style="display:none;"></div>
+
+        <!-- Throwaway Prototype Bar：仅主题切换与说明，无变体切换 -->
+        <div class="proto-bar" role="region" aria-label="原型工具栏">
+          <span class="proto-label">Variant D — 单版（阅读区接管撰写 · AI 行动条+抽屉）</span>
+          <span class="proto-sep"></span>
+          <button onclick="toggleTheme()">${state.theme === 'light' ? '🌙 深色' : '☀️ 浅色'}</button>
+        </div>
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>

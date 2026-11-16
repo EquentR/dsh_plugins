@@ -136,6 +136,7 @@ Client 槽位重新核对，而不是假定继续可用。
 
 ## 仓库文档
 
+- [`docs/prototypes/mail-workbench.md`](./docs/prototypes/mail-workbench.md)：邮件工作台交互原型及隐私流程记录（尚非插件）；
 - [`CONTEXT.md`](./CONTEXT.md)：领域术语、插件形态和当前上下文；
 - [`docs/adr/0001-plugin-boundary.md`](./docs/adr/0001-plugin-boundary.md)：插件集合的边界决策；
 - [`docs/adr/0002-deprecate-and-split-plugins.md`](./docs/adr/0002-deprecate-and-split-plugins.md)：弃用 `model-capabilities`、改为独立插件包的决策；

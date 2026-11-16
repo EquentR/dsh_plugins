@@ -96,7 +96,7 @@ plugin_manager action=install_bundle target=<本目录的绝对路径>
 ## 兼容性
 
 - 按 DSH `0.2.1-rc.2` 核对：`tools.register` / `tools.guard` / `tools.restrict`、`agents.createAgent/resume`、`agentLoop`、`systemPrompt.suppressRuntimeContext()`、`llm/stream` 事件、`settings` / `configEditor`、`commands.register`；
-- `peerDependencies` 声明 `@deepseek-ai/dsh`、`dsh-llm`、`dsh-session`、`dsh-tools` 为 `>=0.2.1-rc.2 <0.2.2`；
+- `peerDependencies` 声明 `@deepseek-ai/dsh`、`dsh-llm`、`dsh-session`、`dsh-tools` 为 `>=0.2.0-rc.2 <0.3`；
 - 设置页写入 profile patch 需要 `dsh-settings` 与 `dsh-config-editor`；缺任一时设置页显示只读，可直接改 YAML。
 
 ## 限制

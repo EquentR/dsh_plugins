@@ -116,10 +116,19 @@ plugin_manager action=install_bundle target=<预设包目录的绝对路径>
 
 ## 兼容性
 
-各持久包按 DSH `0.2.1-rc.2` 核对扩展点，并在自己的 `peerDependencies` 中声明
-`@deepseek-ai/dsh >=0.2.1-rc.2 <0.2.2`。`obedient-preset` 复制同一版本的
-`presets/standard.patch.yml`，因此同样以 `0.2.1-rc.2` 为基准。升级 DSH 到其他版本前，请对照该包
-README 中列出的 Host 服务与 Client 槽位重新核对，而不是假定继续可用。
+各持久包在自己的 `peerDependencies` 中声明 `@deepseek-ai/dsh >=0.2.0-rc.2 <0.3`，也就是覆盖整个
+`0.2.x`。`obedient-preset` 不声明 peer，它复制 `0.2.1-rc.2` 的 `presets/standard.patch.yml`，并以
+`0.2.2` 对 `subagent` 的变更为准（`modelSelection` 取代 `modelSelectionSettings`，移除
+`/list-agents` 子路径）。
+
+这些包在 DSH `0.2.1-rc.3` 与 `0.2.2-rc.3` 上实际装载验证过：六个 Loader row 全部出现，Host 路由
+（`/_dsh/git-graph/monaco/vs`、`/_dsh/git-graph/vendor/markdown-it.mjs`）返回 200，五个 Client 模块
+进入 boot payload。验证方式是用目标版本对真实 profile 跑 `--dump-config` 并实际启动一次 Web 服务。
+
+`<0.3` 的含义要说清楚：DSH 启动器以 `includePrerelease: true` 判断 peer 范围，因此这个范围接受
+`0.2.x` 的所有预发布版与正式版；而此前 mentor 等包写的 `<0.2.2` 在正式版 `0.2.2` 发布后会**真正
+拒绝**装载（预发布版反而被放行）。升级 DSH 到 `0.3` 之前，请对照各包 README 中列出的 Host 服务与
+Client 槽位重新核对，而不是假定继续可用。
 
 移植来源：[yiiilin/dsh-plugins](https://github.com/yiiilin/dsh-plugins)（MIT）。本仓库把其中的
 `git-graph`、`delete-session`、`mentor` 三个模块拆成独立包，包名、客户端模块 id、页签标识与样式

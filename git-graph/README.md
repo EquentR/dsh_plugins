@@ -66,7 +66,7 @@ dsh plugin --profile web add <本目录的绝对路径>
 ## 兼容性
 
 - 按 DSH `0.2.1-rc.2` 核对扩展点：`webServer.register({ kind: 'exact' | 'prefix' })`、`subprocess.resolveExecutable`、`sidebarRightTabs` 注册项、`sidebar.right.pane.tab` 键位槽、`locale.register/bind`；
-- `peerDependencies` 声明 `@deepseek-ai/dsh >=0.2.1-rc.2 <0.2.2`；换到其他 DSH 版本前请重新核对上面这些接口；
+- `peerDependencies` 声明 `@deepseek-ai/dsh >=0.2.0-rc.2 <0.3`；在 `0.2.2-rc.3` 上实测装载通过，换到 `0.3` 之前请重新核对上面这些接口；
 - 参考实现的验证基线是 DSH `0.2.0-rc.2` / `0.2.1-alpha.2`，本包的改动只涉及命名与打包边界，未改动 git 调用与渲染逻辑。
 
 ## 限制

@@ -54,7 +54,7 @@ DSH Plugins 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek
 - 会消耗模型额度或改写数据的能力默认保守：`mentor` 用 `enabled: false`；
 - `network-proxy` 只改写 Host 进程的 `fetch`/undici dispatcher，不尝试配置桌面端 Chromium；
   其 `enabled` 只控制是否安装代理，设置页在关闭时仍可用；
-- 兼容性窗口声明为 DSH `>=0.2.1-rc.2 <0.2.2`，每包 README 记录其依赖的 Host 服务与 Client 槽位。
+- 兼容性窗口声明为 DSH `>=0.2.0-rc.2 <0.3`，每包 README 记录其依赖的 Host 服务与 Client 槽位。
 
 ### 已弃用的 model-capabilities
 

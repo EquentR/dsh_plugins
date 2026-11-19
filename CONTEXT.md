@@ -27,6 +27,7 @@ DSH Plugins 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek
 | `delete-session/` | 持久包 | 可用 | 带确认的会话永久删除，级联删除子会话记录 |
 | `mentor/` | 持久包 | 可用（默认关闭） | 无工具的"纯对话"导师咨询，会话级标签页 + 全局设置 |
 | `network-proxy/` | 持久包 | 可用 | Host 出站请求的 HTTP/SOCKS5 代理设置，HTTP 模式支持鉴权 |
+| `mail-workbench/` | 持久包 | P0 可用（默认关闭） | 中央面板里的只读邮件工作台：IMAP 增量同步、沙箱渲染正文、fail-closed 隐私闸门后的模型分析；不发送、不写邮箱 |
 | `obedient-preset/` | Agent 预设包 | 可用 | 标准模式去掉 `workflow` 工具，子 Agent 固定同一预设且不能再派生，作为「听话模式」加入模式选择器 |
 | `model-capabilities/` | 动态函数体 | **已弃用** | 已被新版 DSH 内置的模型能力设置取代 |
 
@@ -55,6 +56,12 @@ DSH Plugins 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek
 - `network-proxy` 只改写 Host 进程的 `fetch`/undici dispatcher，不尝试配置桌面端 Chromium；
   其 `enabled` 只控制是否安装代理，设置页在关闭时仍可用；
 - 兼容性窗口声明为 DSH `>=0.2.0-rc.2 <0.3`，每包 README 记录其依赖的 Host 服务与 Client 槽位。
+- `mail-workbench` 引入两个本仓库此前没有的概念，其他文档复用时以本文件为准：
+  - **隐私闸门（privacy gate）**：模型分析之前的一道纯函数判定，输入是「邮件可用性 + 规则状态 + 关键词命中」，
+    输出是「是否默认勾选」。它是 **fail-closed** 的：只有「正文已获取、规则启用、已选范围、未命中关键词」才默认勾选，
+    其余全部视为未检查并默认不勾选。规则变更只允许取消勾选，不允许新增。
+  - **分项检测（diagnose）**：把连接拆成 DNS / TCP / TLS / 认证 / 收信五层逐项报结论，用于代替笼统的"认证失败"。
+    它**不**声称能区分「服务器拒绝 Basic」与「密码错误」——IMAP 协议层做不到这件事。
 
 ### 已弃用的 model-capabilities
 

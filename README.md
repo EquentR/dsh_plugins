@@ -15,6 +15,7 @@
 | [`mentor`](./mentor) | 可用（默认关闭） | 持久包 | 无工具的「纯对话」导师咨询，会话级标签页 + 全局设置 |
 | [`network-proxy`](./network-proxy) | 可用 | 持久包 | Host 出站请求的 HTTP/SOCKS5 代理设置页，HTTP 模式支持鉴权 |
 | [`auth-gateway`](./auth-gateway) | 可用（默认关闭） | 持久包 | 带账号鉴权的反向代理端口：登录页、会话认证、在线自动续期轮转、改密码、TOTP、按设备撤销、远程页面内目录选择器；兼容 dsh 0.2.0/0.2.1 与 Windows/Linux |
+| [`mail-workbench`](./mail-workbench) | P0 可用（默认关闭） | 持久包 | 中央面板里的只读邮件工作台：IMAP 增量同步、沙箱渲染邮件正文、fail-closed 隐私闸门后的模型分析；不发送、不写邮箱 |
 | [`obedient-preset`](./obedient-preset) | 可用 | Agent 预设包 | 内置「标准模式」去掉 `workflow` 工具，作为「听话模式」加入模式选择器 |
 | [`model-capabilities`](./model-capabilities) | **已弃用** | 动态函数体 | 原为第三方模型补推理等级与图片能力设置；新版 DSH 已内置，不再维护 |
 
@@ -92,6 +93,17 @@ cd git-graph
 pnpm install --config.auto-install-peers=false
 ```
 
+`mail-workbench` 也需要在自己的目录里装依赖（同样要显式传 `--config.auto-install-peers=false`），
+并在改动该包后跑它自己的测试：
+
+```powershell
+cd mail-workbench
+pnpm install --config.auto-install-peers=false
+node --test
+```
+
+该测试不需要网络、不需要真实邮箱：IMAP/SMTP、模型调用与网络抓取都通过注入的假实现替身。
+
 `--config.auto-install-peers=false` 必须显式传：否则 pnpm 会把握在 `peerDependencies` 里的 DSH 包
 当成待安装依赖，在插件目录里再拉一份约 580 MB 的 DSH。
 
@@ -137,9 +149,15 @@ Client 槽位重新核对，而不是假定继续可用。
 ## 仓库文档
 
 - [`docs/prototypes/mail-workbench.md`](./docs/prototypes/mail-workbench.md)：邮件工作台交互原型及隐私流程记录（尚非插件）；
+- [`docs/prototypes/mail-workbench-technical-analysis.md`](./docs/prototypes/mail-workbench-technical-analysis.md)：邮件工作台的技术需求拆解、候选 npm 依赖与需自研清单；
+- [`docs/specs/mail-workbench-p0.md`](./docs/specs/mail-workbench-p0.md)：邮件工作台 P0（只读 + AI）的规格：用户故事、实现决策、测试接缝与范围边界；
+- [`docs/plans/mail-workbench-p0-plan.md`](./docs/plans/mail-workbench-p0-plan.md)：邮件工作台 P0 的垂直任务计划：14 个任务块、依赖图与每个任务的验收与测试接缝；
 - [`CONTEXT.md`](./CONTEXT.md)：领域术语、插件形态和当前上下文；
 - [`docs/adr/0001-plugin-boundary.md`](./docs/adr/0001-plugin-boundary.md)：插件集合的边界决策；
 - [`docs/adr/0002-deprecate-and-split-plugins.md`](./docs/adr/0002-deprecate-and-split-plugins.md)：弃用 `model-capabilities`、改为独立插件包的决策；
+- [`docs/adr/0003-mail-workbench-client-without-build.md`](./docs/adr/0003-mail-workbench-client-without-build.md)：邮件工作台的客户端不引入构建步骤的决策；
+- [`docs/adr/0004-mail-workbench-storage-split.md`](./docs/adr/0004-mail-workbench-storage-split.md)：邮件工作台按数据特征二分存储（`storageDomain` + 插件自有 SQLite）的决策；
+- [`docs/adr/0005-mail-workbench-records-persistence.md`](./docs/adr/0005-mail-workbench-records-persistence.md)：邮件工作台的小记录改用插件自有文件的决策与理由；
 - [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md)：GitHub Issues 工作约定；
 - [`docs/agents/domain.md`](./docs/agents/domain.md)：工程 skill 读取领域文档的规则；
 - [`docs/agents/triage-labels.md`](./docs/agents/triage-labels.md)：issue triage 标签映射；

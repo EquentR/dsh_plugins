@@ -59,6 +59,20 @@ node scripts/validate.mjs
 
 同时做一次 `git diff --check`，并人工检查文档是否仍与源码一致。若引入测试或构建脚本，应把命令补充到根 README 和本文件。
 
+### 插件自带测试
+
+`mail-workbench` 自带一套测试（`node:test`，不需要网络、不需要真实邮箱，外部服务通过注入的假实现替身）。
+改动该包后除了上面的仓库校验，还要在包目录里跑一次：
+
+```powershell
+cd mail-workbench
+node --test
+```
+
+它覆盖的是**接缝**，不是内部实现：RPC 信封、不可信 HTML 的净化结果、隐私闸门的判定、
+IMAP 传输的注入替身（含 CONDSTORE 与周期对账两条分支）、SSRF 的地址分类。
+测试依赖本包目录内的 `node_modules`（见该包 README 的安装步骤）；缺失时测试会直接报错而不是跳过。
+
 ## GitHub 与提交
 
 - 默认远程为 `origin`，目标仓库是 `EquentR/dsh_plugins`；创建或修改远程前先用 `git remote -v` 确认。

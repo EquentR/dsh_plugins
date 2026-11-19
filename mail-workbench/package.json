@@ -1,0 +1,63 @@
+{
+  "name": "@dsh-plugins/mail-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DSH plugin: a read-only mail workbench in the central panel, with IMAP sync, sandboxed HTML rendering and a fail-closed privacy gate in front of model analysis.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ],
+      "external": [
+        "react",
+        "react-dom"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.5 <5",
+    "@deepseek-ai/dsh": ">=0.2.0-rc.2 <0.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "lib/*.js",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "dependencies": {
+    "imapflow": "2.12.1",
+    "mailparser": "3.14.5",
+    "sanitize-html": "2.18.2"
+  }
+}

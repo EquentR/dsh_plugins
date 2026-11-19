@@ -1,0 +1,21 @@
+# Independent bundle patch for @dsh-plugins/mail-workbench.
+# This package owns exactly one Loader row; it never pulls in the other plugins
+# in this repository.
+#
+# `enabled: true` is deliberate, and a deviation from ADR-0002's default-off
+# rule: this package exports no Config schema (see README limitation 7), so the
+# Plugins page cannot offer an enable checkbox. The row's own enabled state is
+# therefore the switch: disabling it here, or from the Plugins page, stops the
+# plugin. It still does nothing until an account is configured — no account means
+# no connection and no model quota.
+- insert:
+    - id: dsh-mail-workbench
+      name: '@dsh-plugins/mail-workbench'
+      inject:
+        - connection
+        - storageDomain
+        - credentials
+        - llm
+        - timer
+      config:
+        enabled: true

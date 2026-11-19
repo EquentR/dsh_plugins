@@ -121,18 +121,34 @@ test('only http and https links count as external', async () => {
   assert.equal(exports.isExternalHref(undefined), false)
 })
 
-test('remote image sources are routed through the proxy only when images are allowed', async () => {
+test('remote images stay blocked until allowed, and are inlined as data urls when resolved', async () => {
   const { exports } = await loadClient()
-  const html = '<p><img src="https://tracker.example/pixel.gif"><img src="data:image/png;base64,AAA"></p>'
+  const html = '<p><img src="https://tracker.example/pixel.gif?a=1&amp;b=2" srcset="https://x.example/2x.png 2x"><img src="data:image/png;base64,AAA"></p>'
+  const url = 'https://tracker.example/pixel.gif?a=1&b=2'
 
-  const blocked = exports.rewriteRemoteImages(html, { assetPath: '/api/mail-workbench.asset', allow: false })
-  assert.ok(!/img[^>]+src="https:\/\/tracker/u.test(blocked), 'a remote image must not be requested by default')
+  assert.deepEqual(exports.collectRemoteImages(html), [url], 'the url to fetch is the unescaped one')
 
-  const allowed = exports.rewriteRemoteImages(html, { assetPath: '/api/mail-workbench.asset', allow: true })
-  assert.match(allowed, /src="\/api\/mail-workbench\.asset\?u=https%3A%2F%2Ftracker\.example%2Fpixel\.gif"/u)
-  assert.match(allowed, /src="data:image\/png/u, 'an inline image needs no proxy')
+  const blocked = exports.rewriteRemoteImages(html, { allow: false, resolved: { [url]: 'data:image/png;base64,AAAA' } })
+  assert.ok(!/tracker\.example/u.test(blocked), 'a remote image must not be requested by default')
+  assert.ok(!/srcset/u.test(blocked), 'srcset could name a second url')
+
+  const allowed = exports.rewriteRemoteImages(html, { allow: true, resolved: { [url]: 'data:image/png;base64,AAAA' } })
+  assert.match(allowed, /src="data:image\/png;base64,AAAA"/u)
+  assert.match(allowed, /src="data:image\/png;base64,AAA"/u, 'an inline image is left alone')
+
+  const unresolved = exports.rewriteRemoteImages(html, { allow: true, resolved: { [url]: null } })
+  assert.ok(!/tracker\.example/u.test(unresolved), 'a failed image leaves an empty source, not the remote url')
 })
 
+test('only plain base64 images become data urls', async () => {
+  const { exports } = await loadClient()
+
+  assert.equal(exports.toDataUrl({ contentType: 'image/png', content: 'AAAA' }), 'data:image/png;base64,AAAA')
+  assert.equal(exports.toDataUrl({ contentType: 'text/html', content: 'AAAA' }), null)
+  assert.equal(exports.toDataUrl({ contentType: 'image/png', content: 'AA"><script>' }), null, 'it cannot break out of the attribute')
+  assert.equal(exports.toDataUrl({ contentType: 'image/png"x', content: 'AAAA' }), null)
+  assert.equal(exports.toDataUrl(undefined), null)
+})
 test('every key the client asks for exists in both dictionaries', async () => {
   const { exports } = await loadClient()
   const source = await readFile(join(pluginRoot, 'client.js'), 'utf8')
@@ -210,12 +226,13 @@ test('the client references only theme tokens that exist', async () => {
 test('the primary button does not assume a foreground-on-brand token', async () => {
   const source = await readFile(join(pluginRoot, 'client.js'), 'utf8')
 
-  // There is no on-brand label token in this theme, so a filled brand button
-  // cannot state a readable foreground. It is an outlined emphasis instead.
+  // There is no on-brand label token in this theme. The filled brand button of the
+  // prototype uses the inverse surface colour as its foreground, which flips with
+  // the theme instead of assuming white.
   const rule = /\.mw-btn-primary\{([^}]*)\}/u.exec(source)
   assert.ok(rule !== null, '.mw-btn-primary rule is missing')
   assert.ok(!/label-on-brand/u.test(rule[1]), 'label-on-brand does not exist in this theme')
-  assert.match(rule[1], /color:\s*var\(--dsw-alias-label-primary\)/u)
+  assert.match(rule[1], /color:\s*var\(--dsw-alias-bg-layer-1\)/u)
 })
 
 test('the carrier result is read as the plugin envelope, not unwrapped again', async () => {
@@ -267,20 +284,3 @@ test('moving the list cursor stays inside the list', async () => {
   assert.equal(exports.nextIndex({ current: 0, delta: -1, total: 5 }), 0, 'or before the start')
   assert.equal(exports.nextIndex({ current: 0, delta: 1, total: 0 }), null, 'an empty list has no cursor')
 })
-
-test('the proxied url is fully percent-encoded, so it cannot escape the attribute', async () => {
-  const { exports } = await loadClient()
-
-  // The Host sanitizer removes event attributes; this rewriter's own job is to
-  // not re-introduce an injection through the URL it emits.
-  const rewritten = exports.rewriteRemoteImages('<img src="https://a.example/x?a=1&b=&quot;q&quot;">', {
-    assetPath: '/api/mail-workbench.asset',
-    allow: true,
-  })
-
-  const emitted = /src="([^"]*)"/u.exec(rewritten)[1]
-  assert.ok(!/[&<>]/.test(emitted), `raw markup characters survived encoding: ${emitted}`)
-  assert.ok(!emitted.includes('"'))
-  assert.match(emitted, /^\/api\/mail-workbench\.asset\?u=/u)
-})
-

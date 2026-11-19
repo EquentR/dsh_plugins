@@ -144,12 +144,20 @@ export function createAnalyzeService({
       throw new AppError(ERROR_CODES.badRequest, 'no model route is configured for analysis')
     }
 
-    return { account, mail, bodyText, evaluation, route }
+    // A mail whose text is empty (an image-only poster, or content carried in an
+    // attachment) has nothing to analyse; the model would only answer that the
+    // body is empty.
+    const bodyEmpty = bodyText !== undefined && bodyText.trim() === ''
+    const attachmentCount = Array.isArray(body?.attachments) ? body.attachments.length : 0
+
+    return { account, mail, bodyText, bodyEmpty, attachmentCount, evaluation, route }
   }
 
   async function preview(input = {}) {
-    const { evaluation, route, mail } = await snapshot(input)
+    const { evaluation, route, mail, bodyEmpty, attachmentCount } = await snapshot(input)
     return {
+      bodyEmpty,
+      attachmentCount,
       gate: {
         state: evaluation.state,
         defaultSelected: evaluation.defaultSelected,
@@ -170,6 +178,7 @@ export function createAnalyzeService({
       system: SYSTEM_PROMPT,
       messages: buildMessages({ subject, from: fromAddress, bodyText, truncated }),
       maxTokens: 1024,
+      ...(typeof route.reasoningEffort === 'string' && route.reasoningEffort !== '' ? { reasoningEffort: route.reasoningEffort } : {}),
       purpose: 'mail-analysis',
       ...(signal === undefined ? {} : { signal }),
     }
@@ -240,7 +249,7 @@ export function createAnalyzeService({
     // Host-side re-check: the Client's "selected" flag is not authority. A mail
     // the gate did not clear is only analysable through the explicit override,
     // which the user has to ask for in so many words.
-    const { mail, bodyText, evaluation, route } = await snapshot({ accountId, folder, uid })
+    const { mail, bodyText, bodyEmpty, evaluation, route } = await snapshot({ accountId, folder, uid })
     const gateCleared = evaluation.defaultSelected === true
     if (!gateCleared && overridden !== true) {
       throw new AppError(ERROR_CODES.gated, 'the privacy gate did not clear this mail')
@@ -249,6 +258,10 @@ export function createAnalyzeService({
     const existing = store.getAnalysis({ accountId, folder, uid: Number(uid) })
     if (existing !== undefined && force !== true) {
       return { ...existing, cached: true }
+    }
+
+    if (bodyEmpty) {
+      throw new AppError(ERROR_CODES.unavailable, 'this mail has no text to analyse (it may be image-only, or its content may be in an attachment)')
     }
 
     const truncated = typeof bodyText === 'string' && bodyText.length > maxInputChars
@@ -312,8 +325,20 @@ export function createAnalyzeService({
     return { entries: store.listAudit({ accountId, limit }) }
   }
 
+  /**
+   * The stored analysis, if any. Never calls the model and never reads the body:
+   * the reader uses it to show an earlier result without spending quota.
+   */
+  async function getCached({ accountId, folder, uid } = {}) {
+    accountOf(accountId)
+    mailOf({ accountId, folder, uid })
+    const existing = store.getAnalysis({ accountId, folder, uid: Number(uid) })
+    return { analysis: existing === undefined ? null : existing }
+  }
+
   return {
     ops: {
+      'analyze.get': getCached,
       'analyze.preview': preview,
       'analyze.run': run,
       'audit.list': auditList,

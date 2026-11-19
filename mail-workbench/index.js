@@ -21,7 +21,7 @@ import { createTodoService } from './lib/todos.js'
 import { createAssetService, ASSET_PATH as PROXY_ASSET_PATH, toAssetResponse, toAssetErrorResponse } from './lib/assets.js'
 import { createTransport } from './lib/transport.js'
 import { createSyncScheduler } from './lib/scheduler.js'
-import { resolveModelRoute } from './lib/model.js'
+import { resolveModelRoute, readSavedRoute, createModelService } from './lib/model.js'
 import { resolveIndexPath, resolvePluginDataDir, dshHomeFromEnv } from './lib/paths.js'
 import { createPersistStore } from './lib/persist.js'
 import { createCarrierHandler } from './lib/route.js'
@@ -106,7 +106,9 @@ export function apply(ctx, rawConfig = {}) {
   const accountTable = createPersistStore({ path: join(dataDir, 'accounts.json') })
   const privacyTable = createPersistStore({ path: join(dataDir, 'privacy.json') })
   const todoTable = createPersistStore({ path: join(dataDir, 'todos.json') })
+  const modelTable = createPersistStore({ path: join(dataDir, 'model.json') })
   ctx.effect(() => () => {
+    void modelTable.close()
     void accountTable.close()
     void privacyTable.close()
     void todoTable.close()
@@ -147,8 +149,14 @@ export function apply(ctx, rawConfig = {}) {
     accounts: accounts.activeAccounts,
     llm: ctx.llm,
     readBody: transport.readBody,
-    modelFor: () => resolveModelRoute(ctx, config),
+    modelFor: () => resolveModelRoute(ctx, config, readSavedRoute(modelTable)),
     maxInputChars: config.maxInputChars,
+  })
+
+  const model = createModelService({
+    table: modelTable,
+    llm: ctx.llm,
+    effective: () => resolveModelRoute(ctx, config, readSavedRoute(modelTable)),
   })
 
   const assets = createAssetService({
@@ -167,6 +175,7 @@ export function apply(ctx, rawConfig = {}) {
       ...sync.ops,
       ...mails.ops,
       ...analyze.ops,
+      ...model.ops,
       ...todos.ops,
       ...assets.ops,
     },

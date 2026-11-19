@@ -57,7 +57,7 @@ export function createMailService({ store, accounts, readBody, todos } = {}) {
     const body = await readBody({ account: accounts().find((candidate) => candidate.id === accountId), folder, uid: mail.uid })
 
     const html = rewriteCidSources(sanitizeMailHtml(body?.html), body?.inlineImages)
-    const text = typeof body?.text === 'string' ? body.text : toPlainText(body?.html)
+    const text = typeof body?.text === 'string' && body.text.trim() !== '' ? body.text : toPlainText(body?.html)
 
     return {
       accountId,
@@ -80,7 +80,7 @@ export function createMailService({ store, accounts, readBody, todos } = {}) {
       // The frame cannot report a click back, so the external targets are
       // surfaced here for the reader to open deliberately.
       links: extractLinks(html),
-      csp: contentSecurityPolicy({ assetPath: ASSET_PATH }),
+      csp: contentSecurityPolicy(),
       attachments: Array.isArray(body?.attachments)
         ? body.attachments.map((attachment) => ({
           filename: attachment.filename,

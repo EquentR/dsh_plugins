@@ -88,7 +88,9 @@ export function toPlainText(html) {
   const blockBreaks = /<\/(?:p|div|tr|li|h[1-6]|blockquote)>/giu
   const withBreaks = html.replace(blockBreaks, '\n')
   const stripped = sanitizeHtml(withBreaks, { allowedTags: [], allowedAttributes: {} })
-  return stripped.replace(/[ \t]+/gu, ' ').replace(/\n{3,}/gu, '\n\n').trim()
+  // sanitize-html escapes text; this is plain text, so undo the escaping.
+  const unescaped = stripped.replace(/&(lt|gt|quot|#39|amp);/gu, (whole, name) => ({ lt: '<', gt: '>', quot: '\"', '#39': "'", amp: '&' })[name])
+  return unescaped.replace(/[ \t]+/gu, ' ').replace(/\n{3,}/gu, '\n\n').trim()
 }
 
 /**
@@ -164,14 +166,18 @@ export function extractLinks(html) {
 /**
  * The CSP the Client puts on the iframe that hosts a sanitized body.
  *
- * `img-src` allows only `data:` and the plugin's own asset route, so a body
- * cannot reach a third-party server even if something slipped past the
- * sanitizer.
+ * `img-src` allows only `data:`, so a body cannot reach a third-party server
+ * even if something slipped past the sanitizer. Remote images the reader asks
+ * for are fetched by the Client over the RPC channel and inlined as `data:`.
+ *
+ * A path-only source such as `/api/...` is not a valid CSP host-source and was
+ * silently dropped by browsers, and the frame (opaque origin, no credentials)
+ * could not have used it anyway.
  */
-export function contentSecurityPolicy({ assetPath }) {
+export function contentSecurityPolicy() {
   return [
     "default-src 'none'",
-    `img-src data: ${assetPath}`,
+    'img-src data:',
     "style-src 'unsafe-inline'",
     "font-src data:",
     "form-action 'none'",

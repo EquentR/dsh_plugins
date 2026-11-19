@@ -141,8 +141,23 @@ export function createAssetService({
   }
 
   async function fetchOnce(url) {
-    const response = await fetchImpl(url, { redirect: 'manual' })
-    return response
+    try {
+      // Many image hosts refuse a request with no browser-like identity, and
+      // none of them should be allowed to hold the proxy open indefinitely.
+      return await fetchImpl(url, {
+        redirect: 'manual',
+        headers: {
+          accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8',
+          'user-agent': 'Mozilla/5.0 (compatible; MailWorkbench)',
+        },
+        signal: AbortSignal.timeout(15000),
+      })
+    } catch (cause) {
+      // Without this the dispatcher reports only "the Host failed", which hides
+      // whether it was DNS, a timeout, a proxy or a TLS problem.
+      const detail = cause?.cause?.code ?? cause?.code ?? cause?.name ?? 'error'
+      throw new AppError(ERROR_CODES.unavailable, `the resource could not be fetched (${detail})`)
+    }
   }
 
   async function fetch(input = {}) {

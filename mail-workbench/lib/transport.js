@@ -11,6 +11,7 @@ import tls from 'node:tls'
 
 import { SECURITY_MODES } from './accounts.js'
 import { AppError, ERROR_CODES } from './errors.js'
+import { toPlainText } from './render.js'
 
 /** Inline parts above this are left as `cid:` references rather than inflated into the HTML. */
 const MAX_INLINE_BYTES = 64 * 1024
@@ -261,9 +262,15 @@ export function createTransport({ config = {}, readPassword } = {}) {
         })
       }
 
+      // 	ext can be present but empty (an empty text/plain alternative beside a
+      // real HTML part); that must not hide the HTML's words from the reader and
+      // the model.
+      const html = typeof parsed.html === 'string' ? parsed.html : undefined
+      const text = typeof parsed.text === 'string' && parsed.text.trim() !== '' ? parsed.text : toPlainText(html)
+
       return {
-        text: parsed.text ?? '',
-        html: typeof parsed.html === 'string' ? parsed.html : undefined,
+        text,
+        html,
         inlineImages,
         attachments: (parsed.attachments ?? []).map((attachment) => ({
           filename: attachment.filename,

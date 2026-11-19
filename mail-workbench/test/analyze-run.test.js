@@ -235,3 +235,22 @@ test('a model route without a provider is refused before the call', async () => 
   assert.equal(response.error.code, 'bad_request')
   assert.equal(llm.calls.length, 0)
 })
+
+test('analyze.get returns a stored analysis without calling the model', async () => {
+  const llm = fakeLlm({ response: JSON.stringify(good) })
+  const h = harness({ llm })
+
+  const empty = await h.dispatch({ v: PROTOCOL_VERSION, op: 'analyze.get', ...MAIL })
+  assert.equal(empty.ok, true)
+  assert.equal(empty.value.analysis, null)
+
+  await run(h.dispatch)
+  const callsAfterRun = llm.calls.length
+
+  const stored = await h.dispatch({ v: PROTOCOL_VERSION, op: 'analyze.get', ...MAIL })
+  assert.equal(stored.value.analysis.summary, good.summary)
+  assert.equal(llm.calls.length, callsAfterRun, 'reading must not spend quota')
+
+  const missing = await h.dispatch({ v: PROTOCOL_VERSION, op: 'analyze.get', accountId: 'a1', folder: 'INBOX', uid: 999 })
+  assert.equal(missing.ok, false)
+})

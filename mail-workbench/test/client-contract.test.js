@@ -22,7 +22,7 @@ async function clientSource() {
 }
 
 async function hostSources() {
-  const files = ['dispatch.js', 'accounts.js', 'privacy.js', 'diagnose.js', 'sync.js', 'mails.js', 'analyze.js', 'todos.js', 'assets.js']
+  const files = ['dispatch.js', 'accounts.js', 'privacy.js', 'diagnose.js', 'sync.js', 'mails.js', 'analyze.js', 'todos.js', 'assets.js', 'model.js']
   const parts = [await readFile(join(pluginRoot, 'index.js'), 'utf8')]
   for (const file of files) parts.push(await readFile(join(pluginRoot, 'lib', file), 'utf8'))
   return parts.join('\n')

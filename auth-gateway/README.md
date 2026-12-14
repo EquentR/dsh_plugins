@@ -22,10 +22,11 @@ dsh 本身用「每进程一个随机启动令牌 → 换成一个签名 cookie�
 |---|---|
 | dsh `0.2.0-rc.2`（npm 版） | ✅ |
 | dsh `0.2.1-rc.2`（桌面版） | ✅ |
+| dsh `0.3.0-rc.1`（桌面版） | ✅（核心 token URL 改经 `webserver/entry-url` 收集） |
 | Windows | ✅ |
 | Linux | ✅ |
 
-**为什么同一份代码能同时支持两个版本**：本插件**不依赖 dsh 的 `settings` 服务**。上游把
+**为什么同一份代码能支持多个版本**：本插件**不依赖 dsh 的 `settings` 服务**。上游把
 `settings.register()` 移除了（`0.2.1` 只导出 `SettingsConflictError` / `SettingsForms` /
 `redactSecrets`），而 `0.2.0` 与 `0.2.1` 的这个 API 形状并不一致。插件改为：
 
@@ -33,9 +34,13 @@ dsh 本身用「每进程一个随机启动令牌 → 换成一个签名 cookie�
 - **可变账号状态**（口令哈希、TOTP 密钥、会话、`authEpoch`）放在自己的文件里：
   `$DSH_HOME/plugins/dsh-auth-gateway/`。
 
-这样就没有任何版本相关的配置分支。其余版本差异集中在 `lib/version.js`。
+这样就没有任何版本相关的配置分支。其余版本差异集中在 `lib/version.js` 与 `lib/core-session.js`。
 
-另外还处理了两个已知的上游变化：
+另外还处理了三个已知的上游变化：
+- **DSH 0.3 移除了 `connection.authenticatedUrl()`**：核心 launch token URL 改由
+  `lib/core-session.js` 的 `createEntryUrlCollector()` 在兑换时按需从 `webserver/entry-url`
+  事件收集（`dsh-host-authentication-token` 对该事件的应答即 token URL）；0.2.x 仍走
+  `authenticatedUrl()`。两个来源经过同一套仅限 loopback 的兑换与校验，token 不出 loopback；
 - 核心令牌兑换的 `303` 重定向 `Location` 从 `/` 变成 `./`（`lib/core-session.js` 同时接受两者）；
 - **Windows 上没有 POSIX 权限位**（见下）。
 

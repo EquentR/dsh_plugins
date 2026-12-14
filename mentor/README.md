@@ -96,7 +96,9 @@ plugin_manager action=install_bundle target=<本目录的绝对路径>
 ## 兼容性
 
 - 按 DSH `0.2.1-rc.2` 核对：`tools.register` / `tools.guard` / `tools.restrict`、`agents.createAgent/resume`、`agentLoop`、`systemPrompt.suppressRuntimeContext()`、`llm/stream` 事件、`settings` / `configEditor`、`commands.register`；
-- `peerDependencies` 声明 `@deepseek-ai/dsh`、`dsh-llm`、`dsh-session`、`dsh-tools` 为 `>=0.2.0-rc.2 <0.3`；
+- `peerDependencies` 声明 `@deepseek-ai/dsh`、`dsh-llm`、`dsh-session`、`dsh-tools` 为 `>=0.2.0-rc.2 <0.4`；
+- 0.3 的两处接口迁移：模型目录优先 `modelController.catalog()`（0.2 仍用 `sessionController.modelCatalog()`）；主 Agent 判定优先 `agents.list()`（0.2 用 `agents.roots()`；`origin: subagent` 在 0.3 仍由 `dsh-subagent` 写入子会话头，子 Agent 照旧被排除）；
+- 0.2.2-rc.3 已在上游删除的 `settings.plugins.tab` 槽位及其注入条目已移除，设置页仅经 `settings.section` 提供；
 - 设置页写入 profile patch 需要 `dsh-settings` 与 `dsh-config-editor`；缺任一时设置页显示只读，可直接改 YAML。
 
 ## 限制

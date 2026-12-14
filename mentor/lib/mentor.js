@@ -88,6 +88,13 @@ function getSessionController(ctx) {
 }
 
 async function readModelCatalog(ctx) {
+  // DSH 0.3 moved the model catalog from `sessionController.modelCatalog()` to
+  // the `modelController` service (`dsh-api-settings-controller`); 0.2.x only
+  // had the session route. Prefer the new home and fall back for 0.2. The 0.3
+  // `catalog()` is async (it builds from the live LLM registry); the async
+  // wrapper awaits either shape.
+  const modelController = typeof ctx.get === 'function' ? ctx.get('modelController') : ctx.modelController
+  if (typeof modelController?.catalog === 'function') return modelController.catalog()
   const sessionController = getSessionController(ctx)
   if (typeof sessionController?.modelCatalog !== 'function') throw new Error('DSH model catalog is unavailable')
   return sessionController.modelCatalog()
@@ -1434,8 +1441,14 @@ function createToolMetadata() {
 }
 
 function isPrimaryAgent(agents, agent) {
-  if (agent?.session?.header?.origin === 'subagent' || typeof agents?.roots !== 'function') return false
-  return agents.roots().some((root) => root === agent)
+  if (agent?.session?.header?.origin === 'subagent') return false
+  // DSH 0.3 replaced `AgentRegistry.roots()` with `list()` (all live agents in
+  // registration order); the origin check above already excludes subagents, so
+  // membership in either collection means the same thing here.
+  const roots = typeof agents?.roots === 'function' ? agents.roots()
+    : typeof agents?.list === 'function' ? agents.list()
+    : []
+  return roots.some((root) => root === agent)
 }
 
 // Resolve the Mentor tool exactly as this Agent's own scope sees it, so a

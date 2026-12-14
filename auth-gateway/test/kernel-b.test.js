@@ -17,6 +17,7 @@ import {
 import {
   attachCoreCookie,
   createCoreSessionBridge,
+  createEntryUrlCollector,
   createLoopbackTarget,
   isCoreSetCookie,
   stripCoreCookies,
@@ -295,14 +296,83 @@ test('bridge rejects a second Set-Cookie line and a malformed token URL', async 
   }
 })
 
-test('bridge requires a usable authenticatedUrl seam and refuses use after dispose', async (t) => {
+test('bridge requires a usable launch-token source and refuses use after dispose', async (t) => {
   const target = createLoopbackTarget('127.0.0.1', 1)
-  assert.throws(() => createCoreSessionBridge(undefined, target), /client-connection service is required/u)
-  assert.throws(() => createCoreSessionBridge({}, target), /client-connection service is required/u)
+  assert.throws(() => createCoreSessionBridge(undefined, target), /no core launch-token source/u)
+  assert.throws(() => createCoreSessionBridge({}, target), /no core launch-token source/u)
+  // The 0.3 shape: no connection at all, only an entry-url collector.
+  assert.doesNotThrow(() => createCoreSessionBridge(undefined, target, { launchTokenUrl: () => undefined }))
 
   const { bridge } = await fakeCore(t, { location: './' })
   bridge.dispose()
   await assert.rejects(bridge.ensure(), /bridge is disposed/u)
+})
+
+test('createEntryUrlCollector picks the token entry and fails closed otherwise', () => {
+  const target = createLoopbackTarget('127.0.0.1', 39421)
+  const ctxWith = (emitImpl, webServer = { listen: () => {} }) => ({
+    webServer,
+    emit: emitImpl,
+    get: () => undefined,
+  })
+  // The documented shape: one entry carrying exactly one token parameter,
+  // collected against the target's own origin.
+  const good = createEntryUrlCollector(ctxWith((_ws, event, baseUrl, entries) => {
+    assert.equal(event, 'webserver/entry-url')
+    assert.equal(baseUrl, 'http://127.0.0.1:39421/')
+    entries.push({ label: 'dsh web', url: `${baseUrl}?token=launch-1`, open: true })
+  }), target)
+  assert.equal(good(), 'http://127.0.0.1:39421/?token=launch-1')
+
+  // No provider answered.
+  assert.equal(createEntryUrlCollector(ctxWith(() => {}), target)(), undefined)
+  // An entry for another origin is never the core's token URL.
+  const wrongOrigin = createEntryUrlCollector(ctxWith((_ws, _e, _b, entries) => {
+    entries.push({ label: 'evil', url: 'http://example.com/?token=launch-1' })
+  }), target)
+  assert.equal(wrongOrigin(), undefined)
+  // Two token parameters is an ambiguous URL, not a launch token.
+  const doubled = createEntryUrlCollector(ctxWith((_ws, _e, _b, entries) => {
+    entries.push({ label: 'dsh web', url: 'http://127.0.0.1:39421/?token=a&token=b' })
+  }), target)
+  assert.equal(doubled(), undefined)
+  // A throwing emit or a missing web server fails closed.
+  const throwing = createEntryUrlCollector({
+    webServer: {},
+    emit() { throw new Error('no') },
+    get: () => undefined,
+  }, target)
+  assert.equal(throwing(), undefined)
+  assert.equal(createEntryUrlCollector({ get: () => undefined }, target)(), undefined)
+})
+
+test('bridge exchanges through the 0.3 entry-url collector without a connection', async (t) => {
+  const requests = []
+  const server = createServer((req, res) => {
+    requests.push({ url: req.url })
+    res.writeHead(303, {
+      location: './',
+      'set-cookie': ['dsh-auth-current=v1.body.signature; Max-Age=60; Path=/; HttpOnly'],
+    })
+    res.end()
+  })
+  const port = await listen(server)
+  t.after(() => close(server))
+  const target = createLoopbackTarget('127.0.0.1', port)
+  // The URL shape the real dsh-host-authentication-token provider answers with.
+  const launchTokenUrl = () => `http://127.0.0.1:${String(port)}/?token=current-process-token`
+  const bridge = createCoreSessionBridge(undefined, target, { timeoutMs: 1000, launchTokenUrl })
+  t.after(() => bridge.dispose())
+  const session = await bridge.ensure()
+  assert.equal(session.name, 'dsh-auth-current')
+  assert.equal(session.value, 'v1.body.signature')
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].url, '/?token=current-process-token')
+
+  // A collector that answers nothing fails closed with a distinct error.
+  const silent = createCoreSessionBridge(undefined, target, { timeoutMs: 1000, launchTokenUrl: () => undefined })
+  t.after(() => silent.dispose())
+  await assert.rejects(silent.ensure(), /authentication URL is unavailable/u)
 })
 
 // ---------------------------------------------------------------------------
@@ -525,11 +595,37 @@ test('assertRequiredSeams throws a readable error on an empty context', () => {
 })
 
 test('assertRequiredSeams rejects a connection without authenticatedUrl', () => {
-  const incomplete = { get: (name) => (name === 'connection' ? {} : undefined) }
+  // Pin a 0.2-era version so the branch taken does not depend on what this
+  // machine happens to resolve.
+  const incomplete = {
+    get: (name) => {
+      if (name === 'packageManifest') return { version: '0.2.1-rc.2' }
+      if (name === 'connection') return {}
+      return undefined
+    },
+  }
   assert.throws(() => assertRequiredSeams(incomplete), /does not expose `authenticatedUrl/u)
 })
 
 test('assertRequiredSeams accepts a complete connection seam', () => {
   const complete = { get: (name) => (name === 'connection' ? { authenticatedUrl: () => '' } : undefined) }
   assert.doesNotThrow(() => assertRequiredSeams(complete))
+})
+
+test('assertRequiredSeams accepts a 0.3 connection when the web server is live', () => {
+  // 0.3 removed `connection.authenticatedUrl`; the entry-url collector replaces
+  // it, but the live webServer service is then required at activation.
+  const pinned = (version, webServer) => ({
+    get: (name) => {
+      if (name === 'packageManifest') return { version }
+      if (name === 'connection') return {}
+      if (name === 'webServer') return webServer
+      return undefined
+    },
+  })
+  assert.doesNotThrow(() => assertRequiredSeams(pinned('0.3.0-rc.1', {})))
+  assert.throws(
+    () => assertRequiredSeams(pinned('0.3.0-rc.1', undefined)),
+    /no longer exposes `connection\.authenticatedUrl`/u,
+  )
 })

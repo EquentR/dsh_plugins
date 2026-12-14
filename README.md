@@ -14,7 +14,7 @@
 | [`delete-session`](./delete-session) | 可用 | 持久包 | 带确认的会话永久删除，级联删除子会话记录 |
 | [`mentor`](./mentor) | 可用（默认关闭） | 持久包 | 无工具的「纯对话」导师咨询，会话级标签页 + 全局设置 |
 | [`network-proxy`](./network-proxy) | 可用 | 持久包 | Host 出站请求的 HTTP/SOCKS5 代理设置页，HTTP 模式支持鉴权 |
-| [`auth-gateway`](./auth-gateway) | 可用（默认关闭） | 持久包 | 带账号鉴权的反向代理端口：登录页、会话认证、在线自动续期轮转、改密码、TOTP、按设备撤销、远程页面内目录选择器；兼容 dsh 0.2.0/0.2.1 与 Windows/Linux |
+| [`auth-gateway`](./auth-gateway) | 可用（默认关闭） | 持久包 | 带账号鉴权的反向代理端口：登录页、会话认证、在线自动续期轮转、改密码、TOTP、按设备撤销、远程页面内目录选择器；兼容 dsh 0.2.x/0.3.x 与 Windows/Linux |
 | [`mail-workbench`](./mail-workbench) | P0 可用（默认关闭） | 持久包 | 中央面板里的只读邮件工作台：IMAP 增量同步、沙箱渲染邮件正文、fail-closed 隐私闸门后的模型分析；不发送、不写邮箱 |
 | [`obedient-preset`](./obedient-preset) | 可用 | Agent 预设包 | 内置「标准模式」去掉 `workflow` 工具，作为「听话模式」加入模式选择器 |
 | [`model-capabilities`](./model-capabilities) | **已弃用** | 动态函数体 | 原为第三方模型补推理等级与图片能力设置；新版 DSH 已内置，不再维护 |
@@ -48,9 +48,10 @@ monaco 与 markdown-it 由本包自己提供，不依赖 CDN。详见 [`git-grap
 按设备撤销会话。dsh 核心 Web 服务仍只监听 loopback，不做改动。它补的是 dsh 的真实缺口——当前
 所有通过认证的连接都映射到同一个 `owner`，没有账号、没有登出、没有撤销、没有审计。
 
-同一份代码同时支持 dsh `0.2.0-rc.2`（npm）与 `0.2.1-rc.2`（桌面版），以及 Windows/Linux：
+同一份代码同时支持 dsh 0.2.x 与 0.3.x，以及 Windows/Linux：
 关键是它**不依赖 dsh 的 `settings` 服务**（`register()` 已被上游移除且两版形状不一致），
-静态策略走 Loader row `Config`，可变账号状态走自管文件。Windows 上也不使用 POSIX 权限位断言
+静态策略走 Loader row `Config`，可变账号状态走自管文件；0.3 移除 `connection.authenticatedUrl()`
+后，核心 token URL 改由 `webserver/entry-url` 事件按需收集。Windows 上也不使用 POSIX 权限位断言
 （同类旧插件因此在 Windows 上"只能启动一次"）。详见 [`auth-gateway/README.md`](./auth-gateway/README.md)。
 
 ### `obedient-preset`
@@ -128,8 +129,8 @@ plugin_manager action=install_bundle target=<预设包目录的绝对路径>
 
 ## 兼容性
 
-各持久包在自己的 `peerDependencies` 中声明 `@deepseek-ai/dsh >=0.2.0-rc.2 <0.3`，也就是覆盖整个
-`0.2.x`。`obedient-preset` 不声明 peer，它复制 `0.2.1-rc.2` 的 `presets/standard.patch.yml`，并以
+各持久包在自己的 `peerDependencies` 中声明 `@deepseek-ai/dsh >=0.2.0-rc.2 <0.4`，也就是覆盖
+`0.2.x` 与 `0.3.x`。`obedient-preset` 不声明 peer，它复制 `0.2.1-rc.2` 的 `presets/standard.patch.yml`，并以
 `0.2.2` 对 `subagent` 的变更为准（`modelSelection` 取代 `modelSelectionSettings`，移除
 `/list-agents` 子路径）。
 
@@ -137,10 +138,16 @@ plugin_manager action=install_bundle target=<预设包目录的绝对路径>
 （`/_dsh/git-graph/monaco/vs`、`/_dsh/git-graph/vendor/markdown-it.mjs`）返回 200，五个 Client 模块
 进入 boot payload。验证方式是用目标版本对真实 profile 跑 `--dump-config` 并实际启动一次 Web 服务。
 
-`<0.3` 的含义要说清楚：DSH 启动器以 `includePrerelease: true` 判断 peer 范围，因此这个范围接受
-`0.2.x` 的所有预发布版与正式版；而此前 mentor 等包写的 `<0.2.2` 在正式版 `0.2.2` 发布后会**真正
-拒绝**装载（预发布版反而被放行）。升级 DSH 到 `0.3` 之前，请对照各包 README 中列出的 Host 服务与
-Client 槽位重新核对，而不是假定继续可用。
+`<0.4` 的含义要说清楚：DSH 启动器以 `includePrerelease: true` 判断 peer 范围，因此这个范围接受
+`0.2.x` 与 `0.3.x` 的所有预发布版与正式版（含 `0.3.0-rc.1`）；而此前 mentor 等包写的 `<0.2.2` 在
+正式版 `0.2.2` 发布后会**真正拒绝**装载（预发布版反而被放行）。
+
+在 `0.3.0-rc.1` 上做了两处接口迁移，其余仅放宽版本范围：`mentor` 的模型目录优先
+`modelController.catalog()`、主 Agent 判定优先 `agents.list()`（均回退 0.2 的
+`sessionController.modelCatalog()` / `agents.roots()`），并移除了 0.2.2 已在上游删除的冗余
+`settings.plugins.tab` 注册；`auth-gateway` 的核心 token URL 改为按需收集 `webserver/entry-url`
+事件（0.2 仍用 `connection.authenticatedUrl()`），详见其 CONTRACT.md。升级 DSH 到其他版本前，
+请对照各包 README 中列出的 Host 服务与 Client 槽位重新核对，而不是假定继续可用。
 
 移植来源：[yiiilin/dsh-plugins](https://github.com/yiiilin/dsh-plugins)（MIT）。本仓库把其中的
 `git-graph`、`delete-session`、`mentor` 三个模块拆成独立包，包名、客户端模块 id、页签标识与样式

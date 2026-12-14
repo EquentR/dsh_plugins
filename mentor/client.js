@@ -559,9 +559,11 @@ window.__ModuleLoader__.load({
 
       // The plugin's own global settings page, keyed by its configuration row.
       // `settings.section` is the top-level Settings entry (one nav item, one
-      // page); the built-in plugins list additionally keeps it as a tab, while
-      // the older collapsible `settings.plugin.item` / `plugins.item` cards are
-      // gone — a click opens this page instead of unfolding a row.
+      // page); the older collapsible `settings.plugin.item` / `plugins.item`
+      // cards are gone — a click opens this page instead of unfolding a row.
+      // DSH 0.2.2-rc.3 removed the `settings.plugins.tab` slot together with
+      // the built-in plugins page, so this section entry is the only settings
+      // contribution; 0.3 additionally lists it on the plugin's own page.
       const SettingsCard = createMentorSettingsCard(t, rpc)
       const settingsPage = (name, order) => ({
         name,
@@ -575,12 +577,6 @@ window.__ModuleLoader__.load({
         settingsPage('settings.section', 25),
         SettingsCard,
       )), 'mentor global settings section')
-      if (ctx.get('configForms') !== undefined) {
-        ctx.effect(() => slots.inject('settings.plugins.tab', () => slots.register(
-          settingsPage('settings.plugins.tab', 120),
-          SettingsCard,
-        )), 'mentor settings tab')
-      }
 
       ctx.effect(installStyle, 'mentor stylesheet')
     }

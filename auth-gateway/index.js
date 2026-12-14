@@ -34,9 +34,11 @@ import { createSettingsRpc } from './lib/settings-rpc.js'
 
 export const name = 'auth-gateway'
 
-// `connection` is the only hard dependency: the core session bridge needs
-// `connection.authenticatedUrl()` to obtain a browser session of its own, and
-// the settings page needs its shared `/api` route.
+// `connection` remains a hard dependency: the settings page needs its shared
+// `/api` route, and on DSH 0.2.x the core session bridge needs
+// `connection.authenticatedUrl()`. On DSH 0.3.x that method was removed; the
+// bridge then collects the launch-token URL from the `webserver/entry-url`
+// event instead (see `createEntryUrlCollector` in lib/core-session.js).
 export const inject = ['connection']
 
 /**

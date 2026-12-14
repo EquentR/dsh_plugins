@@ -59,7 +59,7 @@ pnpm install --config.auto-install-peers=false --registry https://registry.npmjs
 
 ## 兼容性
 
-- DSH `>=0.2.0-rc.2 <0.3`（本版本在 `0.2.2-rc.3`，Node 24.21.0 上开发与验证）。
+- DSH `>=0.2.0-rc.2 <0.4`（本版本在 `0.2.2-rc.3`，Node 24.21.0 上开发与验证；Host/Client 接口已按 `0.3.0-rc.1` 运行时核对）。
 - Host 服务：`connection`、`storageDomain`、`credentials`、`llm`、`timer`（声明为硬依赖，缺任一则整行不激活）。
 - Client 槽位：`main`（keyed，面板 key `mail-workbench`）、`sidebar.panellist`（list，同 id 作为侧栏入口）。
 

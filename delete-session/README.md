@@ -55,7 +55,7 @@ dsh plugin --profile web add <本目录的绝对路径>
 ## 兼容性
 
 - 按 DSH `0.2.1-rc.2` 核对：`webServer.register`、`sessions.get/flush`、`agents.get`、`agent/disposed` 事件、`sessionPersistence.list`、以及 `sessionPersistence` 暴露的每会话 artifact 位置；
-- `peerDependencies` 声明 `@deepseek-ai/dsh >=0.2.0-rc.2 <0.3`；
+- `peerDependencies` 声明 `@deepseek-ai/dsh >=0.2.0-rc.2 <0.4`；上述接口已按 `0.3.0-rc.1` 运行时核对（`sessionPersistence.locate/list`、`webServer.register` 均健在）；
 - 只支持**每会话 JSONL 持久化后端**（含所有已提交的 Session 格式代际，可选 zstd 压缩）。SQLite 之类不暴露每会话 artifact 位置的后端会返回明确的 unsupported 错误，而不会去大范围删库。
 
 ## 限制

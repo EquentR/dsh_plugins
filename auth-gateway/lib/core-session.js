@@ -5,6 +5,14 @@
  * authenticated browser would: exchange the core's process launch token for a
  * signed `dsh-auth-*` cookie, then replay that cookie on every upstream request.
  *
+ * Launch-token source by release:
+ *   * DSH 0.2.x — `connection.authenticatedUrl(origin)` builds the token URL;
+ *   * DSH 0.3.x — that method was removed; {@link createEntryUrlCollector}
+ *     collects the same URL on demand from the documented `webserver/entry-url`
+ *     event that `dsh-host-authentication-token` answers.
+ * Both sources feed the identical exchange and validation below, and the
+ * loopback-only rule still applies to whichever URL they produce.
+ *
  * Hard security properties (do not weaken):
  *   * the upstream target is forced to loopback, so a process launch token can
  *     never be sent to a network destination;
@@ -197,19 +205,85 @@ function parseCoreSetCookie(value) {
 }
 
 /**
+ * Build the DSH 0.3 launch-token URL collector.
+ *
+ * 0.3 removed `connection.authenticatedUrl()`; the process launch token now
+ * travels only through the documented `webserver/entry-url` collection event —
+ * the same one `dsh-web-app` announces at startup and
+ * `dsh-client-remote-connection` uses for its token login link. The collector
+ * emits that event on demand against the live web server and picks the entry
+ * whose origin and path match the loopback target and that carries exactly one
+ * non-empty `token` query parameter — the same shape check {@link
+ * createCoreSessionBridge} applies to whatever URL it receives.
+ *
+ * The returned function answers `undefined` when no token provider answered,
+ * so the bridge fails closed per request instead of guessing a URL. The token
+ * is only ever collected for the loopback target's own origin.
+ *
+ * @param {object} ctx - Host plugin context with `emit` and a `webServer` service.
+ * @param {{ origin: string }} target - loopback target from {@link createLoopbackTarget}.
+ * @returns {() => string | undefined}
+ */
+export function createEntryUrlCollector(ctx, target) {
+  return () => {
+    let webServer
+    try {
+      webServer = ctx?.webServer ?? (typeof ctx?.get === 'function' ? ctx.get('webServer') : undefined)
+    } catch {
+      webServer = undefined
+    }
+    if (webServer === undefined || webServer === null) return undefined
+    const entries = []
+    try {
+      ctx.emit(webServer, 'webserver/entry-url', `${target.origin}/`, entries)
+    } catch {
+      return undefined
+    }
+    const root = new URL(`${target.origin}/`)
+    for (const candidate of Array.isArray(entries) ? entries : []) {
+      try {
+        const url = new URL(String(candidate?.url ?? ''))
+        if (url.origin === root.origin && url.pathname === root.pathname
+          && url.searchParams.getAll('token').length === 1 && url.searchParams.get('token') !== '') {
+          return url.href
+        }
+      } catch {
+        // A malformed entry is skipped; another listener may still answer.
+      }
+    }
+    return undefined
+  }
+}
+
+/**
  * Perform one launch-token exchange against the loopback core.
  *
- * @param {{ authenticatedUrl: (baseUrl: string) => string }} connection - DSH client-connection service.
+ * The token URL comes from whichever source the running DSH provides:
+ * `connection.authenticatedUrl()` (0.2.x) or the `launchTokenUrl` collector
+ * (0.3.x `webserver/entry-url`). Both must produce a loopback URL carrying
+ * exactly one non-empty `token` parameter; anything else is refused.
+ *
+ * @param {{ authenticatedUrl?: (baseUrl: string) => string } | undefined} connection - DSH client-connection service (the 0.2.x source).
  * @param {{ hostname: string, port: number, authority: string, origin: string }} target - loopback target.
  * @param {number} timeoutMs - exchange timeout.
  * @param {(requestValue: import('node:http').ClientRequest) => void} onRequest - receives the live request so a disposer can abort it.
+ * @param {(() => string | undefined)} [launchTokenUrl] - the 0.3.x entry-url collector.
  * @returns {Promise<{ name: string, value: string, expiresAt: number }>}
  */
-function bootstrapRequest(connection, target, timeoutMs, onRequest) {
+function bootstrapRequest(connection, target, timeoutMs, onRequest, launchTokenUrl) {
   return new Promise((resolve, reject) => {
     let bootstrapUrl
     try {
-      bootstrapUrl = new URL(connection.authenticatedUrl(target.origin))
+      let rawUrl
+      if (connection !== undefined && connection !== null && typeof connection.authenticatedUrl === 'function') {
+        rawUrl = connection.authenticatedUrl(target.origin)
+      } else if (typeof launchTokenUrl === 'function') {
+        rawUrl = launchTokenUrl()
+      }
+      if (typeof rawUrl !== 'string' || rawUrl === '') {
+        throw new Error('auth-gateway: core authentication URL is unavailable: no launch-token source answered')
+      }
+      bootstrapUrl = new URL(rawUrl)
       const tokens = bootstrapUrl.searchParams.getAll(BOOTSTRAP_TOKEN_PARAM)
       if (bootstrapUrl.origin !== target.origin || bootstrapUrl.pathname !== '/'
         || tokens.length !== 1 || bootstrapUrl.searchParams.size !== 1
@@ -260,14 +334,19 @@ function bootstrapRequest(connection, target, timeoutMs, onRequest) {
  * The bridge uses the public core URL exchange; it never manufactures a cookie
  * and never persists the bearer value.
  *
- * @param {{ authenticatedUrl: (baseUrl: string) => string }} connection - DSH client-connection service.
+ * @param {{ authenticatedUrl?: (baseUrl: string) => string } | undefined} connection - DSH client-connection service; the 0.2.x token-URL source.
  * @param {{ hostname: string, port: number, authority: string, origin: string }} target - loopback target from {@link createLoopbackTarget}.
- * @param {{ timeoutMs?: number }} [options] - exchange timeout; defaults to 30 s.
+ * @param {{ timeoutMs?: number, launchTokenUrl?: () => string | undefined }} [options] - exchange timeout (default 30 s) and the 0.3.x entry-url collector.
  * @returns {{ ensure: () => Promise<{ name: string, value: string, expiresAt: number }>, invalidate: () => void, dispose: () => void }}
  */
-export function createCoreSessionBridge(connection, target, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
-  if (connection === undefined || typeof connection.authenticatedUrl !== 'function') {
-    throw new Error('auth-gateway: DSH client-connection service is required')
+export function createCoreSessionBridge(connection, target, { timeoutMs = DEFAULT_TIMEOUT_MS, launchTokenUrl } = {}) {
+  const hasAuthenticatedUrl = connection !== undefined && connection !== null
+    && typeof connection.authenticatedUrl === 'function'
+  if (!hasAuthenticatedUrl && typeof launchTokenUrl !== 'function') {
+    throw new Error(
+      'auth-gateway: no core launch-token source: provide a connection with authenticatedUrl() '
+      + '(DSH 0.2.x) or an entry-url collector (DSH 0.3.x)',
+    )
   }
   let session
   let pending
@@ -280,7 +359,7 @@ export function createCoreSessionBridge(connection, target, { timeoutMs = DEFAUL
     if (pending !== undefined) return pending
     const next = bootstrapRequest(connection, target, timeoutMs, (requestValue) => {
       activeRequest = requestValue
-    }).then((value) => {
+    }, launchTokenUrl).then((value) => {
       if (disposed) throw new Error('auth-gateway: core session bridge is disposed')
       session = value
       return value

@@ -1,10 +1,12 @@
 /**
  * Version detection and feature-seam probing for @dsh-plugins/auth-gateway.
  *
- * The gateway supports two DSH releases with materially different surfaces:
- * `0.2.0-rc.2` (npm) and `0.2.1-rc.2` (desktop). Every behavioural difference
+ * The gateway supports DSH 0.2.x and 0.3.x. Every behavioural difference
  * between them is concentrated here, so `lib/gateway.js` only ever asks this
  * module what the running core can do instead of branching on a version string.
+ * The launch-token source is the main one: 0.2.x exposes
+ * `connection.authenticatedUrl()`, while 0.3 removed it in favour of the
+ * `webserver/entry-url` collection event.
  *
  * Two rules hold for everything below:
  *   * detection is best-effort and NEVER throws — an unprobeable environment
@@ -135,11 +137,11 @@ export function detectVersion(ctx) {
 /**
  * Probe the seams this plugin adapts to.
  *
- * `hasSettingsRegister` is false on both supported releases: `0.2.0-rc.2` and
- * `0.2.1-rc.2` ship a `dsh-settings` without `register()`, which is exactly why
- * the gateway stores its own state instead of going through Host settings (see
- * CONTRACT.md §1). It is probed rather than hardcoded so a future release that
- * adds the method is reported honestly.
+ * `hasSettingsRegister` has been false on every release verified so far
+ * (`0.2.0-rc.2` and `0.2.1-rc.2`), which is exactly why the gateway stores its
+ * own state instead of going through Host settings (see CONTRACT.md §1). It is
+ * probed rather than hardcoded so a future release that adds the method is
+ * reported honestly.
  *
  * @param {object} [ctx] - Host plugin context.
  * @returns {{ hasSettingsRegister: boolean, coreIndexRedirect: '/' | './', supportsTapIndex: boolean, supportsAuthenticatedUrl: boolean }}
@@ -172,8 +174,14 @@ export function capabilities(ctx) {
  * plugin activation so a misconfigured host fails with an actionable message
  * instead of a `TypeError` deep inside a request handler.
  *
+ * The launch-token source differs by release: 0.2.x answers
+ * `connection.authenticatedUrl()`, while 0.3 removed it and the bridge
+ * collects the URL from the `webserver/entry-url` event instead, which needs
+ * the live `webServer` service. Both are checked here; an unprobeable version
+ * is treated as pre-0.3 (the strict, fail-closed reading).
+ *
  * @param {object} [ctx] - Host plugin context.
- * @throws {Error} when `connection.authenticatedUrl` is unavailable.
+ * @throws {Error} when a required launch-token source is unavailable.
  */
 export function assertRequiredSeams(ctx) {
   let connection
@@ -187,15 +195,40 @@ export function assertRequiredSeams(ctx) {
     throw new Error(
       'auth-gateway: the DSH client-connection service is unavailable, so the gateway cannot '
       + 'exchange the core launch token for an upstream session. Mount the Web profile '
-      + '(`dsh --profile web`), which provides `ctx.connection`; this plugin requires DSH 0.2.0-rc.2 '
-      + `or 0.2.1-rc.2. Detected version: ${detected.raw} (${detected.flavor}).`,
+      + '(`dsh --profile web`), which provides `ctx.connection`; this plugin supports DSH '
+      + `0.2.0-rc.2 through 0.3.x. Detected version: ${detected.raw} (${detected.flavor}).`,
     )
   }
   if (typeof connection.authenticatedUrl !== 'function') {
+    const detected = detectVersion(ctx)
+    const is03OrLater = detected.major > 0 || (detected.major === 0 && detected.minor >= 3)
+    if (is03OrLater) {
+      // 0.3 removed `connection.authenticatedUrl`; the bridge collects the
+      // launch-token URL from `webserver/entry-url` instead, which requires the
+      // live web server. Require it here so activation stays the single loud
+      // failure point.
+      let webServer
+      try {
+        webServer = ctx?.get?.('webServer')
+      } catch {
+        webServer = undefined
+      }
+      if (webServer === undefined || webServer === null) {
+        throw new Error(
+          'auth-gateway: this DSH 0.3 runtime no longer exposes `connection.authenticatedUrl`, '
+          + 'and the `webServer` service needed to collect the launch-token URL via '
+          + '`webserver/entry-url` is unavailable. Mount the Web profile (`dsh --profile web`). '
+          + `Detected version: ${detected.raw} (${detected.flavor}).`,
+        )
+      }
+      return
+    }
     throw new Error(
       'auth-gateway: `ctx.connection` does not expose `authenticatedUrl(baseUrl)`, which this '
       + 'plugin needs to mint a core session. The installed client-connection is older than the '
-      + 'supported DSH 0.2.0-rc.2 baseline; upgrade the runtime.',
+      + 'supported DSH 0.2.0-rc.2 baseline, or the runtime is a 0.3-series build whose token URL '
+      + 'moved to the `webserver/entry-url` event but was not detected as such; upgrade the '
+      + 'plugin or the runtime.',
     )
   }
 }

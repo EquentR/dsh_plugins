@@ -12,7 +12,8 @@
   Host/Origin 双栅栏（421）、HTTP + WebSocket 反向代理、密钥文件安全、
   远程浏览器的页面内目录选择器（见 3.12）。
 - **不做**：WebAuthn/passkey、PWA、移动端抽屉布局。
-- **版本自适应**：同一份代码同时支持 dsh `0.2.0-rc.2`（npm 版）与 `0.2.1-rc.2`（桌面版），
+- **版本自适应**：同一份代码同时支持 dsh 0.2.x（`0.2.0-rc.2` npm 版 / `0.2.1-rc.2` 桌面版）
+  与 0.3.x（`0.3.0-rc.1`），
   以及 Windows / Linux。
 - **分发形态**：与仓库其他插件一致的可持久安装包（`index.js` + `client.js` +
   `cordis.patch.yml` + `locale/` + `icon.svg` + `lib/` + `package.json` + `README.md`）。
@@ -52,9 +53,10 @@ auth-gateway/
     credentials.js    账号/口令哈希/TOTP 密钥的读写与迁移（自管）
     sessions.js       会话存储（HMAC cookie 记录、CSRF、过期/空闲超时）
     login-page.js     登录页 HTML 渲染（中英双语）
-    core-session.js   借用 core `connection.authenticatedUrl()` 兑换并持有 core cookie
+    core-session.js   兑换并持有 core cookie（0.2 借 `connection.authenticatedUrl()`；
+                      0.3 按需收集 `webserver/entry-url` 事件的 token URL）
     gateway.js        HTTP + WS 鉴权反代主体
-    version.js        版本探测与自适应（0.2.0 / 0.2.1 行为差异集中于此）
+    version.js        版本探测与自适应（0.2.x / 0.3.x 行为差异集中于此）
     carrier-picker.js 远程浏览器的页面内目录选择器（注入脚本 + 受权 FS 原语）
 ```
 

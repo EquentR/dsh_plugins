@@ -55,7 +55,13 @@ DSH Plugins 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek
 - 会消耗模型额度或改写数据的能力默认保守：`mentor` 用 `enabled: false`；
 - `network-proxy` 只改写 Host 进程的 `fetch`/undici dispatcher，不尝试配置桌面端 Chromium；
   其 `enabled` 只控制是否安装代理，设置页在关闭时仍可用；
-- 兼容性窗口声明为 DSH `>=0.2.0-rc.2 <0.3`，每包 README 记录其依赖的 Host 服务与 Client 槽位。
+- 兼容性窗口声明为 DSH `>=0.2.0-rc.2 <0.4`（覆盖 0.2.x 与 0.3.x；启动器以 `includePrerelease: true`
+  匹配范围，预发布版参与匹配），每包 README 记录其依赖的 Host 服务与 Client 槽位；六个持久包已在
+  `0.3.0-rc.1` 上按运行时 bundle 逐接口核对。两处 0.3 接口迁移已做：`mentor` 的模型目录优先
+  `modelController.catalog()`（0.2 回退 `sessionController.modelCatalog()`）、主 Agent 判定优先
+  `agents.list()`（0.2 回退 `agents.roots()`）；`auth-gateway` 的核心 token URL 在 0.3 改为按需收集
+  `webserver/entry-url` 事件（0.2 仍用 `connection.authenticatedUrl()`），并移除了 0.2.2 已在上游
+  删除的冗余 `settings.plugins.tab` 注册。
 - `mail-workbench` 引入三个本仓库此前没有的概念，其他文档复用时以本文件为准：
   - **隐私闸门（privacy gate）**：模型分析之前的一道纯函数判定，输入是「邮件可用性 + 规则状态 + 关键词命中」，
     输出是「是否默认勾选」。它是 **fail-closed** 的：只有「正文已获取、规则启用、已选范围、未命中关键词」才默认勾选，

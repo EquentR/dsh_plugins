@@ -129,4 +129,4 @@ node scripts/validate.mjs
 - Client 槽位：`settings.section`；
 - 包内依赖：`undici` 8.11.2（`ProxyAgent`、`Socks5ProxyAgent`），与 DSH 运行时版本一致。
 
-升级 DSH 到其他版本前，请重新核对 Settings 槽位和 `connection.fetch.register` 的 shared Fetch route 契约。
+上述接口已按 `0.3.0-rc.1` 运行时核对（`settings.update/writable/describe/configure`、`connection.fetch.register` 均健在）。升级 DSH 到其他版本前，请重新核对 Settings 槽位和 `connection.fetch.register` 的 shared Fetch route 契约。

@@ -60,6 +60,7 @@ import {
 import {
   attachCoreCookie,
   createCoreSessionBridge,
+  createEntryUrlCollector,
   createLoopbackTarget,
   stripCoreCookies,
   stripCoreSetCookies,
@@ -1108,6 +1109,11 @@ export function createGateway(ctx, config, deps = {}) {
       coreTarget = createLoopbackTarget(config.targetHost, port)
       coreSession = deps.coreSession ?? createCoreSessionBridge(ctx.get('connection'), coreTarget, {
         timeoutMs: config.upstreamTimeoutMs,
+        // 0.2.x mints the token URL via connection.authenticatedUrl(); 0.3.x
+        // removed it, so the bridge also receives an on-demand
+        // `webserver/entry-url` collector (see lib/core-session.js) and uses
+        // whichever source the running connection actually exposes.
+        launchTokenUrl: createEntryUrlCollector(ctx, coreTarget),
       })
 
       const addresses = pickAddresses()

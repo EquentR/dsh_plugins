@@ -39,7 +39,14 @@ export const name = 'auth-gateway'
 // `connection.authenticatedUrl()`. On DSH 0.3.x that method was removed; the
 // bridge then collects the launch-token URL from the `webserver/entry-url`
 // event instead (see `createEntryUrlCollector` in lib/core-session.js).
-export const inject = ['connection']
+//
+// `webServer` is a hard dependency too. `connection` does NOT wait for it, and
+// the web server row itself waits for `webStartup` (the parsed command line), so
+// without this entry `apply` can run before the service exists. That made
+// `assertRequiredSeams` fail on DSH 0.3 and froze the error in `seamError`. The
+// entry also makes `apply` run only after the listener has bound, which is when
+// `webServer.port` is known (the desktop shell starts the core with `--port 0`).
+export const inject = ['connection', 'webServer']
 
 /**
  * Every field is volatile: the settings page edits this row live, and an

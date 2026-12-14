@@ -44,6 +44,12 @@ dsh 本身用「每进程一个随机启动令牌 → 换成一个签名 cookie�
 - 核心令牌兑换的 `303` 重定向 `Location` 从 `/` 变成 `./`（`lib/core-session.js` 同时接受两者）；
 - **Windows 上没有 POSIX 权限位**（见下）。
 
+**`webServer` 是硬依赖**：插件在 `inject` 里同时声明 `connection` 与 `webServer`（`index.js` 和
+`cordis.patch.yml` 都要写）。`connection` 不等待 `webServer`，只依赖前者会让 `apply` 抢在
+`webServer` 出现之前运行，0.3 上就会报「this DSH 0.3 runtime no longer exposes
+`connection.authenticatedUrl`, and the `webServer` service … is unavailable」。若 profile 里没有
+`webServer`（例如 `dsh --profile web --help`），插件会一直停在等待依赖的状态，不会启动。
+
 ## Windows 上为什么能跑
 
 之前同类插件（`@yiln-dsh/dsh-plugin-auth-webserver@0.7.6`）在 Windows 上会**只能启动一次**，

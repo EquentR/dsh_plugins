@@ -73,6 +73,40 @@ function failure(code, message = 'Auth gateway request failed', details = {}) {
 }
 
 /**
+ * Whether a Loader `Entry.fiber` is the fiber this plugin is running in.
+ *
+ * `===` is NOT enough. `Entry.fiber` holds what `registry.plugin()` returned,
+ * and that is `Object.create(fiber)` (a thenable wrapper whose prototype is the
+ * real Fiber), while the `ctx.fiber` seen inside `apply` is the real Fiber. The
+ * two are never strictly equal, so a strict comparison can never find the
+ * plugin's own entry. The Loader reaches the real Fiber through
+ * `entry.fiber.ctx.fiber`, which is also what is compared here; the prototype
+ * walk covers a wrapper whose `ctx` is not readable.
+ *
+ * @param entryFiber - `entry.fiber` from the config editor.
+ * @param ownFiber - `ctx.fiber` of this plugin.
+ * @returns true when both refer to the same fiber.
+ */
+export function isOwnFiber(entryFiber, ownFiber) {
+  if (entryFiber === undefined || entryFiber === null) return false
+  if (ownFiber === undefined || ownFiber === null) return false
+  if (entryFiber === ownFiber) return true
+  try {
+    if (entryFiber.ctx?.fiber === ownFiber) return true
+  } catch {
+    // A torn-down context can throw on access; fall through to the prototype walk.
+  }
+  try {
+    for (let proto = Object.getPrototypeOf(entryFiber); proto !== null; proto = Object.getPrototypeOf(proto)) {
+      if (proto === ownFiber) return true
+    }
+  } catch {
+    // Not walkable: treat as not ours.
+  }
+  return false
+}
+
+/**
  * The Loader entry id this instance owns, for `settings.update`.
  *
  * `settings.update(ns, ...)` keys on the RUNTIME entry id, which is not always
@@ -87,7 +121,7 @@ export function discoverNamespace(ctx) {
   const editor = service(ctx, 'configEditor')
   if (editor === undefined) return undefined
 
-  const matchesOwnFiber = (entry) => entry?.fiber !== undefined && entry.fiber === ctx.fiber
+  const matchesOwnFiber = (entry) => isOwnFiber(entry?.fiber, ctx.fiber)
   const idOf = (entry) => (typeof entry?.options?.id === 'string' && entry.options.id !== ''
     ? entry.options.id
     : typeof entry?.id === 'string' && entry.id !== ''
@@ -293,7 +327,7 @@ export function createSettingsRpc(ctx, { liveConfig, status, reconcile }) {
           ? entries.slice(0, 40).map((entry) => ({
               id: entry?.options?.id ?? entry?.id,
               hasFiber: entry?.fiber !== undefined,
-              own: entry?.fiber === ctx.fiber,
+              own: isOwnFiber(entry?.fiber, ctx.fiber),
             }))
           : 'not-an-array'
       } catch (error) {

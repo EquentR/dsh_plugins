@@ -334,10 +334,17 @@ native 表面会退回 Host RPC，对话框弹在没人看的宿主屏幕上。
 
 ```js
 export const name = 'auth-gateway'
-export const inject = ['connection']        // 注意：不含 settings
+export const inject = ['connection', 'webServer']   // 注意：不含 settings；webServer 见下
 export const Config = z.object({ ... })
 export async function apply(ctx, config): Promise<void>
 ```
+
+`inject` 必须含 `webServer`（`cordis.patch.yml` 的 `inject` 同步）。`connection` 不等待
+`webServer`，而核心的 `webserver` 行自己要等 `webStartup`（命令行参数）就绪，所以只依赖
+`connection` 时 `apply` 可能先于 `webServer` 执行：`ctx.get('webServer')` 为空、直接访问
+`ctx.webServer` 抛 `cannot get property "webServer" without inject`。这在 0.3 上表现为
+`assertRequiredSeams` 报「`webServer` service … is unavailable」。声明依赖后 `apply` 在监听
+绑定完成后才执行，`webServer.port` 此时已确定（桌面版以 `--port 0` 启动）。
 
 ## 4. 客户端契约（`client.js`）
 

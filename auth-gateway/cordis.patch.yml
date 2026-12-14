@@ -9,6 +9,7 @@
       name: '@dsh-plugins/auth-gateway'
       inject:
         - connection
+        - webServer
       config:
         enabled: false
         port: 3080
